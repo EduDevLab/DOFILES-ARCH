@@ -100,6 +100,7 @@ tooltip label {
 
 /* --- Módulos Laterales Derechos (Pills Minimalistas) --- */
 #pulseaudio,
+#backlight,
 #bluetooth,
 #network,
 #cpu,
@@ -116,6 +117,7 @@ tooltip label {
 }
 
 #pulseaudio:hover,
+#backlight:hover,
 #bluetooth:hover,
 #network:hover,
 #cpu:hover,
@@ -130,6 +132,10 @@ tooltip label {
 /* Iconos y Acentos específicos */
 #pulseaudio {
     color: @primary;
+}
+
+#backlight {
+    color: @mint;
 }
 
 #pulseaudio.muted {

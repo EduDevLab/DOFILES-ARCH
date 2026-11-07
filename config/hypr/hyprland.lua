@@ -258,7 +258,7 @@ hl.bind("SHIFT + ALT + TAB", hl.dsp.window.cycle_next({ next = false }))
 
 -- Grupos de Ventanas (Caelestia Window Groups)
 hl.bind(mainMod .. " + COMMA",         hl.dsp.group.toggle())
-hl.bind(mainMod .. " + SHIFT + COMMA", hl.dsp.group.lock_active())
+hl.bind(mainMod .. " + SHIFT + COMMA", hl.dsp.group.lock())
 hl.bind(mainMod .. " + U",             hl.dsp.group.next())
 
 -- Movimiento de ventanas y redimensión con ratón

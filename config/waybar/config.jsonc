@@ -15,6 +15,7 @@
         "clock"
     ],
     "modules-right": [
+        "backlight",
         "pulseaudio",
         "bluetooth",
         "network",
@@ -72,6 +73,16 @@
         },
         "scroll-step": 5,
         "on-click": "pwvucontrol || pavucontrol"
+    },
+
+    "backlight": {
+        "device": "amdgpu_bl1",
+        "format": "{icon} {percent}%",
+        "format-icons": ["󰃞", "󰃟", "󰃠"],
+        "scroll-step": 5,
+        "on-scroll-up": "brightnessctl set 5%+",
+        "on-scroll-down": "brightnessctl set 5%-",
+        "tooltip-format": "Brillo: {percent}%"
     },
 
     "bluetooth": {
