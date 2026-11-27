@@ -9,6 +9,7 @@ set -euo pipefail
 
 WALLPAPER_DIR="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
 CACHE_FILE="$HOME/.cache/current_wallpaper"
+COLOR_CACHE_FILE="$HOME/.cache/current_theme_color"
 SCRIPTS_DIR="$HOME/.config/hypr/scripts"
 PALETTE_GEN="$SCRIPTS_DIR/palette_gen.py"
 DEFAULT_WALLPAPER="$WALLPAPER_DIR/mi_wallpaper.png"
@@ -24,9 +25,14 @@ Supported Formats:
   Animated: .gif, .mp4, .webm, .mkv
 
 Options:
-  --init          Restore last wallpaper (or default) on session startup
+  --init          Restore last wallpaper and theme on session startup
   --random        Pick a random wallpaper from $WALLPAPER_DIR
   --select        Open interactive fuzzel menu to choose a wallpaper (default if no args)
+  --auto          Regenerate dynamic theme automatically from the current wallpaper
+  --picker        Pick a color from screen with hyprpicker and apply theme
+  --palette       Choose a color with GUI color wheel (zenity) and apply theme
+  --color <HEX>   Apply a specific hex color to the dynamic theme
+  --menu          Open interactive menu to choose between Automatic or Color Picker
   -h, --help      Show this help message
 EOF
 }
@@ -179,6 +185,92 @@ reload_apps() {
     fi
 }
 
+apply_auto_theme() {
+    local current_wp
+    if [ -f "$CACHE_FILE" ] && [ -f "$(cat "$CACHE_FILE")" ]; then
+        current_wp="$(cat "$CACHE_FILE")"
+    else
+        current_wp="$DEFAULT_WALLPAPER"
+    fi
+    rm -f "$COLOR_CACHE_FILE"
+    python3 "$PALETTE_GEN" "$current_wp"
+    reload_apps
+    if command -v notify-send >/dev/null 2>&1; then
+        local icon_path="$current_wp"
+        if [ -f "/tmp/hypr_dynamic_wal_frame.png" ]; then
+            icon_path="/tmp/hypr_dynamic_wal_frame.png"
+        fi
+        notify-send -u low -i "$icon_path" "Tema Dinámico" "Tema generado automáticamente desde el wallpaper" 2>/dev/null || true
+    fi
+}
+
+apply_picker_theme() {
+    if ! command -v hyprpicker >/dev/null 2>&1; then
+        if command -v notify-send >/dev/null 2>&1; then
+            notify-send -u critical "Color Picker" "hyprpicker no está instalado" 2>/dev/null || true
+        fi
+        return 1
+    fi
+
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -u low -t 2000 -i color-picker "Color Picker" "Haz clic en el color deseado en la pantalla..." 2>/dev/null || true
+    fi
+
+    local picked
+    picked=$(hyprpicker -a -f hex) || return 0
+    if [ -z "$picked" ]; then
+        return 0
+    fi
+
+    echo "$picked" > "$COLOR_CACHE_FILE"
+    python3 "$PALETTE_GEN" --color "$picked"
+    reload_apps
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -u low -i color-picker "Tema Dinámico" "Tema aplicado con color seleccionado: $picked" 2>/dev/null || true
+    fi
+}
+
+apply_zenity_palette_theme() {
+    local picked=""
+    if command -v zenity >/dev/null 2>&1; then
+        picked=$(zenity --color-selection --show-palette --title="Seleccionar Color del Tema" 2>/dev/null) || return 0
+    elif command -v yad >/dev/null 2>&1; then
+        picked=$(yad --color --title="Seleccionar Color del Tema" 2>/dev/null) || return 0
+    fi
+
+    if [ -z "$picked" ]; then
+        return 0
+    fi
+
+    if [[ "$picked" =~ rgb\(([0-9]+),([0-9]+),([0-9]+)\) ]]; then
+        picked=$(printf "#%02X%02X%02X" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
+    fi
+
+    echo "$picked" > "$COLOR_CACHE_FILE"
+    python3 "$PALETTE_GEN" --color "$picked"
+    reload_apps
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -u low -i color-picker "Tema Dinámico" "Tema aplicado con color: $picked" 2>/dev/null || true
+    fi
+}
+
+select_theme_mode_menu() {
+    local choices="󰸉 1. Tema Automático (Desde Wallpaper)\n󰏘 2. Color Picker (Gotero - Clic en pantalla)\n󰈊 3. Paleta de Colores (Rueda interactiva)"
+    local selected
+    selected=$(printf "%b" "$choices" | fuzzel --dmenu --prompt="󰏘 Modo de Tema: " --lines=4 --width=45) || exit 0
+    case "$selected" in
+        *"Automático"*)
+            apply_auto_theme
+            ;;
+        *"Color Picker"*)
+            apply_picker_theme
+            ;;
+        *"Paleta"*)
+            apply_zenity_palette_theme
+            ;;
+    esac
+}
+
 main() {
     local target_wp=""
     local mode="interactive"
@@ -191,6 +283,45 @@ main() {
                     target_wp="$(cat "$CACHE_FILE")"
                 else
                     target_wp="$DEFAULT_WALLPAPER"
+                fi
+                if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+                    apply_wallpaper "$target_wp"
+                fi
+                if [ -f "$COLOR_CACHE_FILE" ] && [ -s "$COLOR_CACHE_FILE" ]; then
+                    python3 "$PALETTE_GEN" --color "$(cat "$COLOR_CACHE_FILE")"
+                else
+                    python3 "$PALETTE_GEN" "$target_wp"
+                fi
+                if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+                    reload_apps
+                fi
+                exit 0
+                ;;
+            --auto)
+                apply_auto_theme
+                exit 0
+                ;;
+            --picker)
+                apply_picker_theme
+                exit 0
+                ;;
+            --palette)
+                apply_zenity_palette_theme
+                exit 0
+                ;;
+            --menu|--theme-menu)
+                select_theme_mode_menu
+                exit 0
+                ;;
+            --color)
+                if [ -n "${2:-}" ]; then
+                    echo "$2" > "$COLOR_CACHE_FILE"
+                    python3 "$PALETTE_GEN" --color "$2"
+                    reload_apps
+                    exit 0
+                else
+                    echo "Error: --color requires a hex color argument" >&2
+                    exit 1
                 fi
                 ;;
             --random)
@@ -221,6 +352,7 @@ main() {
 
     # Save current wallpaper state
     echo "$target_wp" > "$CACHE_FILE"
+    rm -f "$COLOR_CACHE_FILE"
 
     # Generate all dynamic theme files (extracts a frame automatically if GIF/video)
     python3 "$PALETTE_GEN" "$target_wp"

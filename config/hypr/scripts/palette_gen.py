@@ -200,17 +200,11 @@ def extract_hue_matugen(image_path: str) -> tuple[float, float] | None:
     return None
 
 
-def build_palette(image_path: str) -> dict[str, str]:
-    mat_res = extract_hue_matugen(image_path)
-    if mat_res is not None:
-        h, s_base = mat_res
-    else:
-        h, s_base = extract_dominant_hue_magick(image_path)
-
-    # Construct cohesive dark-obsidian + glowing neon/accent palette around Hue `h`
+def palette_from_hue_sat(h: float, s_base: float) -> dict[str, str]:
+    """Construct cohesive dark-obsidian + glowing neon/accent palette around Hue `h` and saturation `s_base`."""
     p = {
         "hue": round(h, 2),
-        # Obsidian dark surfaces tinted with the wallpaper hue
+        # Obsidian dark surfaces tinted with the chosen hue
         "bg": hsv_to_hex(h, 0.55 * s_base, 0.045),
         "bg_alt": hsv_to_hex(h, 0.55 * s_base, 0.09),
         "bg_highlight": hsv_to_hex(h, 0.58 * s_base, 0.15),
@@ -258,6 +252,21 @@ def build_palette(image_path: str) -> dict[str, str]:
         "color15": "#FFFFFF",
     }
     return p
+
+
+def build_palette(image_path: str) -> dict[str, str]:
+    mat_res = extract_hue_matugen(image_path)
+    if mat_res is not None:
+        h, s_base = mat_res
+    else:
+        h, s_base = extract_dominant_hue_magick(image_path)
+    return palette_from_hue_sat(h, s_base)
+
+
+def build_palette_from_hex(hex_str: str) -> dict[str, str]:
+    h, s, _ = hex_to_hsv(hex_str)
+    s_base = max(0.70, min(1.0, s * 1.1 if s > 0.05 else 0.85))
+    return palette_from_hue_sat(h, s_base)
 
 
 def write_hyprland(config_dir: Path, p: dict[str, str]) -> None:
@@ -709,19 +718,38 @@ theme[upload_end]="{p["primary"]}"
 
 def main() -> int:
     if len(sys.argv) < 2:
-        print("Usage: palette_gen.py <path_to_wallpaper>", file=sys.stderr)
+        print("Usage: palette_gen.py <path_to_wallpaper> | --color <#HEX>", file=sys.stderr)
         return 1
 
-    wallpaper = os.path.expanduser(sys.argv[1])
-    if not os.path.isfile(wallpaper):
-        print(f"Error: Wallpaper file not found: {wallpaper}", file=sys.stderr)
+    color_arg = None
+    wallpaper_arg = None
+
+    if sys.argv[1] == "--color" and len(sys.argv) >= 3:
+        color_arg = sys.argv[2]
+    elif sys.argv[1].startswith("#") or (len(sys.argv[1]) == 6 and all(c in "0123456789ABCDEFabcdef" for c in sys.argv[1])):
+        color_arg = sys.argv[1]
+    else:
+        wallpaper_arg = os.path.expanduser(sys.argv[1])
+
+    if color_arg:
+        if not color_arg.startswith("#"):
+            color_arg = "#" + color_arg
+        palette = build_palette_from_hex(color_arg)
+        source_desc = f"Color {color_arg}"
+    elif wallpaper_arg:
+        if not os.path.isfile(wallpaper_arg):
+            print(f"Error: Wallpaper file not found: {wallpaper_arg}", file=sys.stderr)
+            return 1
+        palette = build_palette(wallpaper_arg)
+        source_desc = os.path.basename(wallpaper_arg)
+    else:
+        print("Error: Invalid arguments", file=sys.stderr)
         return 1
 
     config_dir = Path(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")))
     cache_dir = Path(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")))
     cache_dir.mkdir(parents=True, exist_ok=True)
 
-    palette = build_palette(wallpaper)
     (cache_dir / "wal_palette.json").write_text(json.dumps(palette, indent=2))
 
     write_hyprland(config_dir, palette)
@@ -734,7 +762,7 @@ def main() -> int:
     write_btop_and_cava(config_dir, palette)
 
     print(
-        f"[palette_gen] Generated dynamic theme from {os.path.basename(wallpaper)} "
+        f"[palette_gen] Generated dynamic theme from {source_desc} "
         f"(Primary: {palette['primary']}, Secondary: {palette['secondary']}, Hue: {palette['hue']}°)"
     )
     return 0

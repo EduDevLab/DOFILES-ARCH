@@ -36,6 +36,7 @@ local fileManager = "kitty -e yazi"
 local menu        = "fuzzel"
 local browser     = "chromium"
 local editor      = "kitty -e nvim"
+local musicPlayer = "spotify"
 
 -- --- Autostart (Inicio Automático) ---
 hl.on("hyprland.start", function()
@@ -227,17 +228,20 @@ hl.bind(mainMod .. " + Escape",         hl.dsp.exec_cmd("kitty --class btop-floa
 hl.bind(mainMod .. " + E",              hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + W",              hl.dsp.exec_cmd(browser))
 hl.bind(mainMod .. " + C",              hl.dsp.exec_cmd(editor))
+hl.bind(mainMod .. " + M",              hl.dsp.exec_cmd(musicPlayer))
 hl.bind("CTRL + ALT + V",               hl.dsp.exec_cmd("pwvucontrol || pavucontrol"))
 
 -- --- Cambio de Idioma del Teclado (US <-> LATAM / ES con notificación en pantalla) ---
 hl.bind("SHIFT + RETURN", hl.dsp.exec_cmd(hypr_dir .. "/scripts/switch-kb.sh"))
 
--- --- Lanzador, Portapapeles y Tema Dinámico (Wallpaper) ---
+-- --- Lanzador, Portapapeles y Tema Dinámico (Wallpaper y Colores) ---
 hl.bind(mainMod .. " + SPACE",     hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + D",         hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + V",         hl.dsp.exec_cmd(hypr_dir .. "/scripts/clipmenu.sh"))
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd(hypr_dir .. "/scripts/theme-switch.sh --select"))
 hl.bind(mainMod .. " + ALT + W",   hl.dsp.exec_cmd(hypr_dir .. "/scripts/theme-switch.sh --random"))
+hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd(hypr_dir .. "/scripts/theme-switch.sh --menu"))
+hl.bind(mainMod .. " + ALT + C",   hl.dsp.exec_cmd(hypr_dir .. "/scripts/theme-switch.sh --picker"))
 
 -- --- Gestión de Ventanas (Acciones de Caelestia) ---
 hl.bind(mainMod .. " + Q",           hl.dsp.window.close())
