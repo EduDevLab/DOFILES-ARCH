@@ -115,7 +115,7 @@ install_packages() {
         btop
         cava
 
-        # --- File Manager (Yazi + Rich Previewers + Thunar) ---
+        # --- File Managers (Yazi + Rich Previewers + Thunar GUI Suite) ---
         yazi
         ffmpeg
         ffmpegthumbnailer
@@ -128,6 +128,12 @@ install_packages() {
         zoxide
         resvg
         thunar
+        thunar-volman
+        thunar-archive-plugin
+        tumbler
+        gvfs
+        gvfs-mtp
+        file-roller
 
         # --- Neovim (LazyVim) & Build Dependencies ---
         neovim

@@ -232,7 +232,15 @@ hl.bind(mainMod .. " + M",              hl.dsp.exec_cmd(musicPlayer))
 hl.bind("CTRL + ALT + V",               hl.dsp.exec_cmd("pwvucontrol || pavucontrol"))
 
 -- --- Cambio de Idioma del Teclado (US <-> LATAM / ES con notificación en pantalla) ---
-hl.bind("SHIFT + RETURN", hl.dsp.exec_cmd(hypr_dir .. "/scripts/switch-kb.sh"))
+hl.bind("ALT + SPACE", hl.dsp.exec_cmd(hypr_dir .. "/scripts/switch-kb.sh"))
+
+-- --- Temporizador Pomodoro (Waybar + Menú Fuzzel) ---
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd(hypr_dir .. "/scripts/pomodoro.py menu"))
+hl.bind(mainMod .. " + ALT + P",   hl.dsp.exec_cmd(hypr_dir .. "/scripts/pomodoro.py toggle"))
+
+-- --- Visor Interactivo de Atajos (Cheatsheet en Fuzzel) ---
+hl.bind(mainMod .. " + F1",        hl.dsp.exec_cmd(hypr_dir .. "/scripts/keybinds.py"))
+hl.bind(mainMod .. " + SHIFT + K", hl.dsp.exec_cmd(hypr_dir .. "/scripts/keybinds.py"))
 
 -- --- Lanzador, Portapapeles y Tema Dinámico (Wallpaper y Colores) ---
 hl.bind(mainMod .. " + SPACE",     hl.dsp.exec_cmd(menu))

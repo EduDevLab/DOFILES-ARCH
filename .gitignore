@@ -9,3 +9,7 @@ config/nvim/.neoconf.json
 
 # Compiled binary (compiled automatically on demand by install.sh)
 config/hypr/scripts/wal-video
+
+# Python cache
+__pycache__/
+*.py[cod]
