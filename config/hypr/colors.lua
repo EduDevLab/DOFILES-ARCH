@@ -2,11 +2,11 @@
 -- HYPRLAND DYNAMIC COLORS (Auto-generated from Wallpaper - Hyprland 0.56+ Lua)
 -- ==============================================================================
 return {
-    primary         = "19FF76",
-    secondary       = "139960",
-    active_border_1 = "rgba(19FF76ee)",
-    active_border_2 = "rgba(139960ee)",
-    inactive_border = "rgba(0F2819aa)",
-    shadow_active   = "rgba(19ff7633)",
+    primary         = "0CFF69",
+    secondary       = "0C9959",
+    active_border_1 = "rgba(0CFF69ee)",
+    active_border_2 = "rgba(0C9959ee)",
+    inactive_border = "rgba(0E2818aa)",
+    shadow_active   = "rgba(0cff6933)",
     shadow_inactive = "rgba(00000066)",
 }

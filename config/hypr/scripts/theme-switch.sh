@@ -183,6 +183,11 @@ reload_apps() {
     if pgrep -x cava >/dev/null 2>&1; then
         pkill -USR1 -x cava >/dev/null 2>&1 || true
     fi
+
+    # 6. Interactive Island (SIGUSR2 reloads palette & config live)
+    if [ -x "$SCRIPTS_DIR/island.py" ]; then
+        "$SCRIPTS_DIR/island.py" --reload >/dev/null 2>&1 || true
+    fi
 }
 
 apply_auto_theme() {

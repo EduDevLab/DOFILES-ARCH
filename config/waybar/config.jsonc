@@ -11,8 +11,7 @@
         "hyprland/workspaces"
     ],
     "modules-center": [
-        "clock",
-        "custom/pomodoro"
+        "clock"
     ],
     "modules-right": [
         "pulseaudio",
@@ -20,6 +19,7 @@
         "bluetooth",
         "network",
         "battery",
+        "custom/localsend",
         "custom/keybinds",
         "tray"
     ],
@@ -43,23 +43,13 @@
             "weeks-pos": "right",
             "on-scroll": 1,
             "format": {
-                "months": "<span color='#19FF76'><b>{}</b></span>",
-                "days": "<span color='#E2F4E9'><b>{}</b></span>",
-                "weeks": "<span color='#139960'><b>W{}</b></span>",
-                "weekdays": "<span color='#19FF76'><b>{}</b></span>",
-                "today": "<span color='#050B07' background='#19FF76'><b>{}</b></span>"
+                "months": "<span color='#0CFF69'><b>{}</b></span>",
+                "days": "<span color='#E1F4E8'><b>{}</b></span>",
+                "weeks": "<span color='#0C9959'><b>W{}</b></span>",
+                "weekdays": "<span color='#0CFF69'><b>{}</b></span>",
+                "today": "<span color='#050B07' background='#0CFF69'><b>{}</b></span>"
             }
         }
-    },
-
-    "custom/pomodoro": {
-        "exec": "~/.config/hypr/scripts/pomodoro.py status",
-        "return-type": "json",
-        "interval": 1,
-        "signal": 8,
-        "on-click": "~/.config/hypr/scripts/pomodoro.py toggle",
-        "on-click-right": "~/.config/hypr/scripts/pomodoro.py menu",
-        "on-click-middle": "~/.config/hypr/scripts/pomodoro.py reset"
     },
 
     "pulseaudio": {
@@ -121,6 +111,13 @@
         "format-plugged": "<span size='large'>󰂄</span> {capacity}%",
         "format-alt": "{time} <span size='large'>{icon}</span>",
         "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
+    },
+
+    "custom/localsend": {
+        "format": "󰑊",
+        "tooltip-format": "LocalSend rápido (Clic izq: enviar desde Isla · Clic der: abrir app)",
+        "on-click": "~/.config/hypr/scripts/island.py --toggle --tab localsend",
+        "on-click-right": "localsend"
     },
 
     "custom/keybinds": {

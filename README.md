@@ -32,7 +32,7 @@ dotfiles/
 ├── zsh/
 │   └── .zshrc                 # Zsh configuration
 └── config/
-    ├── hypr/                  # hyprland.lua, colors.lua, scripts/ (theme-switch.sh, palette_gen.py, pomodoro.py, keybinds.py, wal-video.c)
+    ├── hypr/                  # hyprland.lua, colors.lua, scripts/ (theme-switch.sh, palette_gen.py, pomodoro.py, keybinds.py, hypr-displays.py, dotfiles-settings.py, island.py, wal-video.c)
     ├── waybar/                # config.jsonc, style.css, colors.css
     ├── kitty/                 # kitty.conf, current-theme.conf
     ├── yazi/                  # yazi.toml, keymap.toml, theme.toml
@@ -61,11 +61,11 @@ chmod +x install.sh script.sh
 ```
 
 ### What `install.sh` Installs & Configures Automatically
-- **Hyprland & Wayland Core**: `hyprland`, `waybar`, `fuzzel`, `xdg-desktop-portal-hyprland`, `polkit-gnome`, `wl-clipboard`, `cliphist`, `grim`, `slurp`, `brightnessctl`, `mako`, `libnotify`
+- **Hyprland & Wayland Core**: `hyprland`, `waybar`, `fuzzel`, `xdg-desktop-portal-hyprland`, `polkit-gnome`, `wl-clipboard`, `cliphist`, `grim`, `slurp`, `brightnessctl`, `mako`, `libnotify`, `gtk3`, `gtk-layer-shell`, `python-gobject`
 - **Audio (`PipeWire` Stack)**: `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `pipewire-jack`, `wireplumber`, `pwvucontrol`, `pavucontrol`, `playerctl` (+ enables PipeWire user services)
 - **Network & Bluetooth**: `networkmanager` (`nmtui` / `nmcli`), `bluez`, `bluez-utils` (`bluetoothctl`), `blueman` (`blueman-manager`) (+ enables `NetworkManager` & `bluetooth` systemd services)
 - **Terminal, Editor & File Manager**: `kitty`, `zsh` (+ Oh My Zsh & plugins), `starship`, `yazi` (+ `ffmpegthumbnailer`, `poppler`, `jq`, `fd`, `ripgrep`, `fzf`, `zoxide`), `thunar` (+ `thunar-volman`, `thunar-archive-plugin`, `tumbler`, `gvfs`, `gvfs-mtp`, `file-roller`), `neovim` (+ `lazygit`, `tree-sitter-cli`, `nodejs`, `npm`), `btop`, `cava`, `fastfetch`
-- **Desktop Apps & Fonts**: `chromium`, `obsidian`, `code`, `ttf-jetbrains-mono-nerd`, `ttf-cascadia-code-nerd`, `papirus-icon-theme`
+- **Desktop Apps & Fonts**: `chromium`, `obsidian`, `code`, `spotify`, `localsend-bin`, `ttf-jetbrains-mono-nerd`, `ttf-cascadia-code-nerd`, `papirus-icon-theme`
 - **Static & Animated Wallpaper Engine**: `swww`, `mpvpaper`, `swaybg`, `ffmpeg`, `imagemagick`, `matugen-bin`
 
 ### Installer Options
@@ -106,6 +106,7 @@ Put your static (`.png`, `.jpg`, `.jpeg`, `.webp`) or animated (`.gif`, `.mp4`, 
 | `SUPER + E` | Open **Yazi** file manager (`T` / `Ctrl+T` inside Yazi opens terminal in cwd) |
 | `SUPER + C` | Open **Neovim** editor |
 | `SUPER + W` | Open **Chromium** browser |
+| `SUPER + M` | Toggle dedicated **Spotify special workspace** (`special:spotify`; auto-launches Spotify if closed) |
 | `SUPER + SPACE` / `SUPER + D` | Open **Fuzzel** application launcher |
 | `SUPER + V` | Open **Clipboard history** (`cliphist` + `fuzzel`) |
 | `SUPER + SHIFT + W` | **Interactive Wallpaper & Dynamic Theme Switcher** (`fuzzel`) |
@@ -114,9 +115,13 @@ Put your static (`.png`, `.jpg`, `.jpeg`, `.webp`) or animated (`.gif`, `.mp4`, 
 | `SUPER + F` / `SUPER + ALT + F` | Fullscreen / Maximize |
 | `SUPER + ALT + SPACE` | Toggle floating window |
 | `ALT + SPACE` | **Switch keyboard layout** (US English ⇄ Latin American Spanish with on-screen notification) |
-| `SUPER + SHIFT + P` | **Pomodoro menu** (`fuzzel`: start/pause, skip phase, presets 25/5, 50/10, 15/3) |
-| `SUPER + ALT + P` | **Pomodoro quick toggle** (start / pause / resume live countdown in Waybar) |
+| `SUPER + SHIFT + P` | **Pomodoro panel** (opens Interactive Island directly on the Pomodoro tab) |
+| `SUPER + ALT + P` | **Pomodoro quick toggle** (start / pause / resume countdown) |
 | `SUPER + F1` / `SUPER + SHIFT + K` | **Keybinds viewer** (searchable Fuzzel cheatsheet parsed live from `hyprland.lua`) |
+| `SUPER + I` | **Dotfiles Settings TUI** (minimalist terminal settings panel: monitors, overscan, Hyprland live settings, theme, network & system) |
+| `SUPER + SHIFT + M` | **Monitor & Overscan Manager** (`fuzzel`: resolution, refresh rate, arrangement, scale, rotation & TV edge/border margins) |
+| `SUPER + TAB` | **Interactive Island** (`overlay`: Spotify album art, live synced lyrics, media controls, Pomodoro & LocalSend) |
+| `SUPER + SHIFT + TAB` | **Interactive Island — LocalSend Layer** (opens overlay directly on LocalSend dropzone & controls) |
 | `SUPER + L` | **Suspend & Lock to SDDM** (returns to SDDM login screen & suspends PC; restores session on login) |
 | `SUPER + SHIFT + L` | **Lock to SDDM** (switches to SDDM login screen without suspending) |
 | `SUPER + SHIFT + S` / `Print` | Screenshot region (clipboard / `~/Pictures/Screenshots`) |

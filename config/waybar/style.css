@@ -72,7 +72,7 @@ tooltip label {
     color: #FFFFFF;
 }
 
-/* --- Centro: Reloj & Pomodoro --- */
+/* --- Centro: Reloj --- */
 #clock {
     padding: 2px 10px;
     margin: 3px 0;
@@ -89,48 +89,13 @@ tooltip label {
     color: @primary;
 }
 
-#custom-pomodoro {
-    padding: 2px 8px;
-    margin: 3px 0;
-    border-radius: 6px;
-    color: @primary;
-    font-size: 13.5px;
-    background: transparent;
-    transition: all 0.18s ease;
-}
-
-#custom-pomodoro.idle {
-    font-size: 16px;
-    opacity: 0.85;
-}
-
-#custom-pomodoro:hover {
-    background-color: @bg_hover;
-    color: @primary;
-    opacity: 1;
-}
-
-#custom-pomodoro.work {
-    background-color: @bg_hover;
-    color: @primary;
-}
-
-#custom-pomodoro.break {
-    background-color: @bg_module;
-    color: @teal;
-}
-
-#custom-pomodoro.paused {
-    color: @primary;
-    opacity: 0.65;
-}
-
 /* --- Módulos Derechos (Limpios, color del tema y sin bordes internos) --- */
 #pulseaudio,
 #backlight,
 #bluetooth,
 #network,
 #battery,
+#custom-localsend,
 #custom-keybinds,
 #tray {
     background: transparent;
@@ -146,6 +111,7 @@ tooltip label {
 #bluetooth:hover,
 #network:hover,
 #battery:hover,
+#custom-localsend:hover,
 #custom-keybinds:hover {
     background-color: @bg_hover;
     color: @primary;
@@ -155,6 +121,7 @@ tooltip label {
 /* Iconos solos más grandes */
 #bluetooth,
 #network,
+#custom-localsend,
 #custom-keybinds {
     font-size: 16px;
     padding: 2px 8px;
