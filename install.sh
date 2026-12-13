@@ -269,6 +269,7 @@ deploy_configs() {
         yazi
         nvim
         fuzzel
+        mako
         gtk-3.0
         gtk-4.0
         btop

@@ -6,7 +6,6 @@
     "margin-left": 10,
     "margin-right": 10,
     "spacing": 4,
-
     "modules-left": [
         "hyprland/workspaces"
     ],
@@ -19,11 +18,8 @@
         "bluetooth",
         "network",
         "battery",
-        "custom/localsend",
-        "custom/keybinds",
         "tray"
     ],
-
     "hyprland/workspaces": {
         "disable-scroll": false,
         "all-outputs": true,
@@ -31,7 +27,6 @@
         "on-click": "activate",
         "format": "{id}"
     },
-
     "clock": {
         "interval": 1,
         "format": "{:%I:%M %p}",
@@ -51,30 +46,35 @@
             }
         }
     },
-
     "pulseaudio": {
         "format": "<span size='large'>{icon}</span> {volume}%",
-        "format-muted": "<span size='large'>󰝟</span>",
+        "format-muted": "<span size='large'>󰸈</span>",
         "format-icons": {
             "headphone": "󰋋",
             "hands-free": "󰋋",
             "headset": "󰋋",
-            "default": ["󰕿", "󰖀", "󰕾"]
+            "default": [
+                "󰕿",
+                "󰖀",
+                "󰕾"
+            ]
         },
         "scroll-step": 5,
         "on-click": "pwvucontrol || pavucontrol"
     },
-
     "backlight": {
         "device": "amdgpu_bl1",
         "format": "<span size='large'>{icon}</span> {percent}%",
-        "format-icons": ["󰃞", "󰃟", "󰃠"],
+        "format-icons": [
+            "󰃞",
+            "󰃟",
+            "󰖨"
+        ],
         "scroll-step": 5,
         "on-scroll-up": "brightnessctl set 5%+",
         "on-scroll-down": "brightnessctl set 5%-",
         "tooltip-format": "Brillo: {percent}%"
     },
-
     "bluetooth": {
         "format": "󰂯",
         "format-disabled": "󰂲",
@@ -88,18 +88,23 @@
         "tooltip-format-enumerate-connected-battery": "{device_alias}\t{device_address}\t({device_battery_percentage}%)",
         "on-click": "blueman-manager || overskride || kitty -e bluetoothctl"
     },
-
     "network": {
-        "format-wifi": "󰖩",
-        "format-ethernet": "󰈀",
-        "format-linked": "󰈀",
-        "format-disconnected": "󰖪",
-        "tooltip-format-wifi": "󰖩 {essid} ({signalStrength}%)\n⇣ {bandwidthDownBytes}  ⇡ {bandwidthUpBytes}",
-        "tooltip-format-ethernet": "󰈀 {ifname}: {ipaddr}\n⇣ {bandwidthDownBytes}  ⇡ {bandwidthUpBytes}",
+        "format-wifi": "{icon}",
+        "format-icons": [
+            "󰤯",
+            "󰤟",
+            "󰤢",
+            "󰤥",
+            "󰤨"
+        ],
+        "format-ethernet": "󰌗",
+        "format-linked": "󰌗",
+        "format-disconnected": "󰤭",
+        "tooltip-format-wifi": "󰤨 {essid} ({signalStrength}%)\n⇣ {bandwidthDownBytes}  ⇡ {bandwidthUpBytes}",
+        "tooltip-format-ethernet": "󰌗 {ifname}: {ipaddr}\n⇣ {bandwidthDownBytes}  ⇡ {bandwidthUpBytes}",
         "tooltip-format-disconnected": "Sin conexión",
         "on-click": "kitty -e nmtui"
     },
-
     "battery": {
         "states": {
             "good": 85,
@@ -107,27 +112,14 @@
             "critical": 15
         },
         "format": "<span size='large'>{icon}</span> {capacity}%",
-        "format-charging": "<span size='large'>󰂄</span> {capacity}%",
-        "format-plugged": "<span size='large'>󰂄</span> {capacity}%",
+        "format-charging": "<span size='large'>󱊥</span> {capacity}%",
+        "format-plugged": "<span size='large'>󱊦</span> {capacity}%",
         "format-alt": "{time} <span size='large'>{icon}</span>",
-        "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
-    },
-
-    "custom/localsend": {
-        "format": "󰑊",
-        "tooltip-format": "LocalSend rápido (Clic izq: enviar desde Isla · Clic der: abrir app)",
-        "on-click": "~/.config/hypr/scripts/island.py --toggle --tab localsend",
-        "on-click-right": "localsend"
-    },
-
-    "custom/keybinds": {
-        "format": "󰌌",
-        "tooltip-format": "Ver atajos de teclado (SUPER + F1)",
-        "on-click": "~/.config/hypr/scripts/keybinds.py"
-    },
-
-    "tray": {
-        "icon-size": 16,
-        "spacing": 6
+        "format-icons": [
+            "󱃍",
+            "󱊡",
+            "󱊢",
+            "󱊣"
+        ]
     }
 }

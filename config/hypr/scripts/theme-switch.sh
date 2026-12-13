@@ -184,7 +184,12 @@ reload_apps() {
         pkill -USR1 -x cava >/dev/null 2>&1 || true
     fi
 
-    # 6. Interactive Island (SIGUSR2 reloads palette & config live)
+    # 6. Mako notifications
+    if command -v makoctl >/dev/null 2>&1 && pgrep -x mako >/dev/null 2>&1; then
+        makoctl reload >/dev/null 2>&1 || true
+    fi
+
+    # 7. Interactive Island (SIGUSR2 reloads palette & config live)
     if [ -x "$SCRIPTS_DIR/island.py" ]; then
         "$SCRIPTS_DIR/island.py" --reload >/dev/null 2>&1 || true
     fi

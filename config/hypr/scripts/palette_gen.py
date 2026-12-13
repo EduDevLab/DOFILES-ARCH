@@ -577,20 +577,19 @@ def write_fuzzel(config_dir: Path, p: dict[str, str]) -> None:
     bg = p["bg"].lstrip("#").lower()
     fg = p["fg"].lstrip("#").lower()
     prim = p["primary"].lstrip("#").lower()
-    sec = p["secondary"].lstrip("#").lower()
     comm = p["comment"].lstrip("#").lower()
 
     colors_block = f"""[colors]
 # Dynamic Wallpaper Palette (RRGGBBAA)
-background={bg}f0
+background={bg}f2
 text={fg}ff
 prompt={prim}ff
 placeholder={comm}ff
 input={fg}ff
 match={prim}ff
-selection={sec}cc
-selection-text=ffffffff
-selection-match={prim}ff
+selection={prim}ff
+selection-text={bg}ff
+selection-match={bg}ff
 counter={prim}88
 border={prim}ff
 """
@@ -604,6 +603,44 @@ border={prim}ff
         if "[colors]" in text:
             text = text.split("[colors]")[0].rstrip() + "\n\n" + colors_block
             fuzzel_ini.write_text(text)
+
+
+def write_mako(config_dir: Path, p: dict[str, str]) -> None:
+    bg = p["bg"].lstrip("#").upper()
+    fg = p["fg"].lstrip("#").upper()
+    prim = p["primary"].lstrip("#").upper()
+    err = p["error"].lstrip("#").upper()
+
+    mako_dir = config_dir / "mako"
+    mako_dir.mkdir(parents=True, exist_ok=True)
+    mako_cfg = f"""# ==============================================================================
+# MAKO NOTIFICATIONS - SHARP TERMINAL-FIRST (Auto-generated from Wallpaper)
+# ==============================================================================
+
+font=JetBrainsMono Nerd Font 10.5
+width=340
+height=120
+margin=10
+padding=12,14
+border-size=2
+border-radius=0
+icons=1
+max-icon-size=32
+default-timeout=4500
+anchor=top-right
+max-visible=4
+layer=overlay
+
+background-color=#{bg}F2
+text-color=#{fg}
+border-color=#{prim}
+progress-color=over #{prim}33
+
+[urgency=high]
+border-color=#{err}
+default-timeout=0
+"""
+    (mako_dir / "config").write_text(mako_cfg)
 
 
 def write_gtk(config_dir: Path, p: dict[str, str]) -> None:
@@ -758,6 +795,7 @@ def main() -> int:
     write_yazi(config_dir, palette)
     write_nvim(config_dir, palette)
     write_fuzzel(config_dir, palette)
+    write_mako(config_dir, palette)
     write_gtk(config_dir, palette)
     write_btop_and_cava(config_dir, palette)
 

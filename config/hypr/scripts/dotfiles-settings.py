@@ -51,7 +51,8 @@ DEFAULT_ISLAND = {
     "show_lyrics": True,
     "default_tab": "spotify",
     "margin_top": 6,
-    "hide_delay_ms": 420,
+    "show_delay_ms": 1000,
+    "hide_delay_ms": 2000,
 }
 
 DEFAULT_HYPR = {
@@ -334,7 +335,7 @@ class SettingsApp:
                  "desc": t("Se oculta automáticamente cuando se abre cualquier ventana", "Auto-collapse whenever any new window opens")},
                 {"label": t("Estilo colapsado", "Collapsed style"), "kind": "isl_choice", "key": "collapsed_style", "choices": ["bar", "mini"],
                  "desc": t("bar = línea fina minimalista · mini = cápsula con canción/pomo", "bar = thin minimal line · mini = compact track/pomo pill")},
-                {"label": t("Pestaña por defecto", "Default tab"), "kind": "isl_choice", "key": "default_tab", "choices": ["spotify", "pomodoro", "localsend"],
+                {"label": t("Pestaña por defecto", "Default tab"), "kind": "isl_choice", "key": "default_tab", "choices": ["spotify", "pomodoro", "localsend", "sys"],
                  "desc": t("Pestaña inicial al lanzar la isla", "Initial tab when opening the island")},
                 {"label": t("Mostrar letras por defecto", "Show lyrics by default"), "kind": "isl_bool", "key": "show_lyrics",
                  "desc": t("Muestra u oculta las letras sincronizadas en Spotify", "Show or hide synced lyrics in Spotify tab")},
@@ -344,8 +345,10 @@ class SettingsApp:
                  "desc": t("Altura del panel desplazable de letras sincronizadas", "Height of the scrollable synced lyrics panel")},
                 {"label": t("Margen superior", "Top margin"), "kind": "isl_int", "key": "margin_top", "min": 0, "max": 50, "step": 2, "unit": "px",
                  "desc": t("Distancia desde la parte inferior de Waybar", "Gap below Waybar")},
-                {"label": t("Retraso al ocultar", "Hide delay"), "kind": "isl_int", "key": "hide_delay_ms", "min": 150, "max": 1500, "step": 50, "unit": "ms",
-                 "desc": t("Tiempo de gracia tras sacar el cursor antes de colapsar", "Grace delay after cursor leaves before collapsing")},
+                {"label": t("Retraso al aparecer", "Show delay (hover)"), "kind": "isl_int", "key": "show_delay_ms", "min": 0, "max": 5000, "step": 250, "unit": "ms",
+                 "desc": t("Cooldown al mantener el cursor arriba antes de abrir la isla", "Dwell cooldown on top bar before expanding the island")},
+                {"label": t("Retraso al ocultar", "Hide delay"), "kind": "isl_int", "key": "hide_delay_ms", "min": 200, "max": 6000, "step": 250, "unit": "ms",
+                 "desc": t("Cooldown tras quitar el cursor antes de ocultarse (si no está fijada)", "Grace cooldown after cursor leaves before collapsing (unless pinned)")},
                 {"label": t("Aplicar y Guardar Isla (s)", "Apply & Save Island (s)"), "kind": "action", "act": "island_save",
                  "desc": t("Guarda ~/.config/hypr/island.json y recarga en vivo", "Save ~/.config/hypr/island.json & live-reload")},
                 {"label": t("Restaurar defaults Isla", "Reset Island defaults"), "kind": "action", "act": "island_reset",
