@@ -7,8 +7,14 @@
 # Neovim plugin lock or local state if undesired (keep lazy-lock.json tracked)
 config/nvim/.neoconf.json
 
-# Compiled binary (compiled automatically on demand by install.sh)
+# Compiled native C / C++20 binaries (built automatically via Makefile / install.sh)
 config/hypr/scripts/wal-video
+config/hypr/scripts/keybinds
+config/hypr/scripts/pomodoro
+config/hypr/scripts/hypr-displays
+config/hypr/scripts/palette_gen
+config/hypr/scripts/dotfiles-settings
+config/hypr/scripts/island
 
 # Python cache & local agent skill scratch
 __pycache__/

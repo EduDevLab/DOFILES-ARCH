@@ -32,7 +32,7 @@ dotfiles/
 ├── zsh/
 │   └── .zshrc                 # Zsh configuration
 └── config/
-    ├── hypr/                  # hyprland.lua, colors.lua, scripts/ (theme-switch.sh, palette_gen.py, pomodoro.py, keybinds.py, hypr-displays.py, dotfiles-settings.py, island.py, wal-video.c)
+    ├── hypr/                  # hyprland.lua, colors.lua, scripts/ (Makefile, wal-video.c in C, src/*.cpp in C++20: island, palette_gen, pomodoro, keybinds, hypr-displays, dotfiles-settings)
     ├── waybar/                # config.jsonc, style.css, colors.css
     ├── kitty/                 # kitty.conf, current-theme.conf
     ├── yazi/                  # yazi.toml, keymap.toml, theme.toml
@@ -61,7 +61,7 @@ chmod +x install.sh script.sh
 ```
 
 ### What `install.sh` Installs & Configures Automatically
-- **Hyprland & Wayland Core**: `hyprland`, `waybar`, `fuzzel`, `xdg-desktop-portal-hyprland`, `polkit-gnome`, `wl-clipboard`, `cliphist`, `grim`, `slurp`, `brightnessctl`, `mako`, `libnotify`, `gtk3`, `gtk-layer-shell`, `python-gobject`
+- **Hyprland, Wayland & Native C/C++20 Build Stack**: `hyprland`, `waybar`, `fuzzel`, `xdg-desktop-portal-hyprland`, `polkit-gnome`, `wl-clipboard`, `cliphist`, `grim`, `slurp`, `brightnessctl`, `mako`, `libnotify`, `gtk3`, `gtk-layer-shell`, `curl`, `openssl`, `nlohmann-json`, `gcc`, `make`, `pkgconf`
 - **Audio (`PipeWire` Stack)**: `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `pipewire-jack`, `wireplumber`, `pwvucontrol`, `pavucontrol`, `playerctl` (+ enables PipeWire user services)
 - **Network & Bluetooth**: `networkmanager` (`nmtui` / `nmcli`), `bluez`, `bluez-utils` (`bluetoothctl`), `blueman` (`blueman-manager`) (+ enables `NetworkManager` & `bluetooth` systemd services)
 - **Terminal, Editor & File Manager**: `kitty`, `zsh` (+ Oh My Zsh & plugins), `starship`, `yazi` (+ `ffmpegthumbnailer`, `poppler`, `jq`, `fd`, `ripgrep`, `fzf`, `zoxide`), `thunar` (+ `thunar-volman`, `thunar-archive-plugin`, `tumbler`, `gvfs`, `gvfs-mtp`, `file-roller`), `neovim` (+ `lazygit`, `tree-sitter-cli`, `nodejs`, `npm`), `btop`, `cava`, `fastfetch`

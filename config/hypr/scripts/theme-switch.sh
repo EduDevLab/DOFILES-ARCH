@@ -11,10 +11,16 @@ WALLPAPER_DIR="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
 CACHE_FILE="$HOME/.cache/current_wallpaper"
 COLOR_CACHE_FILE="$HOME/.cache/current_theme_color"
 SCRIPTS_DIR="$HOME/.config/hypr/scripts"
-PALETTE_GEN="$SCRIPTS_DIR/palette_gen.py"
+PALETTE_GEN="$SCRIPTS_DIR/palette_gen"
 DEFAULT_WALLPAPER="$WALLPAPER_DIR/mi_wallpaper.png"
 
 mkdir -p "$WALLPAPER_DIR" "$HOME/.cache"
+
+ensure_native_bins() {
+    if [ ! -x "$PALETTE_GEN" ] && [ -f "$SCRIPTS_DIR/Makefile" ]; then
+        make -C "$SCRIPTS_DIR" -j"$(nproc)" >/dev/null 2>&1 || true
+    fi
+}
 
 usage() {
     cat <<EOF
@@ -81,10 +87,9 @@ start_video_wallpaper() {
         return 0
     fi
 
-    # Build native wal-video layer-shell daemon on the fly if not yet compiled
-    if [ ! -x "$SCRIPTS_DIR/wal-video" ] && [ -f "$SCRIPTS_DIR/wal-video.c" ]; then
-        gcc -O2 "$SCRIPTS_DIR/wal-video.c" -o "$SCRIPTS_DIR/wal-video" \
-            $(pkg-config --cflags --libs gtk+-3.0 gtk-layer-shell-0) >/dev/null 2>&1 || true
+    # Build native wal-video C layer-shell daemon on the fly if not yet compiled
+    if [ ! -x "$SCRIPTS_DIR/wal-video" ] && [ -f "$SCRIPTS_DIR/Makefile" ]; then
+        make -C "$SCRIPTS_DIR" wal-video >/dev/null 2>&1 || true
     fi
 
     if [ -x "$SCRIPTS_DIR/wal-video" ]; then
@@ -190,8 +195,8 @@ reload_apps() {
     fi
 
     # 7. Interactive Island (SIGUSR2 reloads palette & config live)
-    if [ -x "$SCRIPTS_DIR/island.py" ]; then
-        "$SCRIPTS_DIR/island.py" --reload >/dev/null 2>&1 || true
+    if [ -x "$SCRIPTS_DIR/island" ]; then
+        "$SCRIPTS_DIR/island" --reload >/dev/null 2>&1 || true
     fi
 }
 
@@ -203,7 +208,8 @@ apply_auto_theme() {
         current_wp="$DEFAULT_WALLPAPER"
     fi
     rm -f "$COLOR_CACHE_FILE"
-    python3 "$PALETTE_GEN" "$current_wp"
+    ensure_native_bins
+    "$PALETTE_GEN" "$current_wp"
     reload_apps
     if command -v notify-send >/dev/null 2>&1; then
         local icon_path="$current_wp"
@@ -233,7 +239,8 @@ apply_picker_theme() {
     fi
 
     echo "$picked" > "$COLOR_CACHE_FILE"
-    python3 "$PALETTE_GEN" --color "$picked"
+    ensure_native_bins
+    "$PALETTE_GEN" --color "$picked"
     reload_apps
     if command -v notify-send >/dev/null 2>&1; then
         notify-send -u low -i color-picker "Tema Dinámico" "Tema aplicado con color seleccionado: $picked" 2>/dev/null || true
@@ -257,7 +264,8 @@ apply_zenity_palette_theme() {
     fi
 
     echo "$picked" > "$COLOR_CACHE_FILE"
-    python3 "$PALETTE_GEN" --color "$picked"
+    ensure_native_bins
+    "$PALETTE_GEN" --color "$picked"
     reload_apps
     if command -v notify-send >/dev/null 2>&1; then
         notify-send -u low -i color-picker "Tema Dinámico" "Tema aplicado con color: $picked" 2>/dev/null || true
@@ -297,10 +305,11 @@ main() {
                 if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
                     apply_wallpaper "$target_wp"
                 fi
+                ensure_native_bins
                 if [ -f "$COLOR_CACHE_FILE" ] && [ -s "$COLOR_CACHE_FILE" ]; then
-                    python3 "$PALETTE_GEN" --color "$(cat "$COLOR_CACHE_FILE")"
+                    "$PALETTE_GEN" --color "$(cat "$COLOR_CACHE_FILE")"
                 else
-                    python3 "$PALETTE_GEN" "$target_wp"
+                    "$PALETTE_GEN" "$target_wp"
                 fi
                 if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
                     reload_apps
@@ -326,7 +335,8 @@ main() {
             --color)
                 if [ -n "${2:-}" ]; then
                     echo "$2" > "$COLOR_CACHE_FILE"
-                    python3 "$PALETTE_GEN" --color "$2"
+                    ensure_native_bins
+                    "$PALETTE_GEN" --color "$2"
                     reload_apps
                     exit 0
                 else
@@ -365,7 +375,8 @@ main() {
     rm -f "$COLOR_CACHE_FILE"
 
     # Generate all dynamic theme files (extracts a frame automatically if GIF/video)
-    python3 "$PALETTE_GEN" "$target_wp"
+    ensure_native_bins
+    "$PALETTE_GEN" "$target_wp"
 
     # Set wallpaper on screen (if inside a Wayland session)
     if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then

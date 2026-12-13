@@ -90,7 +90,12 @@ install_packages() {
         mako
         gtk3
         gtk-layer-shell
-        python-gobject
+        curl
+        openssl
+        nlohmann-json
+        pkgconf
+        gcc
+        make
 
         # --- Audio (PipeWire + WirePlumber + Controls) ---
         pipewire
@@ -152,7 +157,6 @@ install_packages() {
         swaybg
         swww
         mpv
-        python
         imagemagick
 
         # --- Desktop Applications (Configured in Hyprland & Yazi Openers) ---
@@ -296,11 +300,12 @@ deploy_configs() {
         deploy_item "$REPO_DIR/zsh/.zshrc" "$HOME/.zshrc"
     fi
 
-    # Ensure scripts are executable and compile native wal-video daemon
-    chmod +x "$CONFIG_DEST/hypr/scripts/"*.sh "$CONFIG_DEST/hypr/scripts/"*.py 2>/dev/null || true
-    if [ -f "$CONFIG_DEST/hypr/scripts/wal-video.c" ] && command -v gcc >/dev/null 2>&1; then
-        gcc -O2 "$CONFIG_DEST/hypr/scripts/wal-video.c" -o "$CONFIG_DEST/hypr/scripts/wal-video" \
-            $(pkg-config --cflags --libs gtk+-3.0 gtk-layer-shell-0) 2>/dev/null || true
+    # Ensure scripts are executable and compile native C (wal-video) + C++20 desktop binaries
+    chmod +x "$CONFIG_DEST/hypr/scripts/"*.sh 2>/dev/null || true
+    if [ -f "$CONFIG_DEST/hypr/scripts/Makefile" ] && command -v make >/dev/null 2>&1; then
+        info "Compiling native C (wal-video) and C++20 (island, settings, palette, pomodoro, displays, keybinds) binaries..."
+        make -C "$CONFIG_DEST/hypr/scripts" -j"$(nproc)"
+        ok "Compiled all native C / C++20 desktop binaries."
     fi
     chmod +x "$REPO_DIR/script.sh" 2>/dev/null || true
 }
