@@ -7,6 +7,23 @@
 .thunar * {
     outline: none;
     border: none;
+    border-radius: 0px;
+}
+
+/* Sharp 0px corners across all GTK dialogs, menus, popovers, buttons, and inputs */
+window,
+dialog,
+popover,
+popover contents,
+menu,
+menuitem,
+tooltip,
+button,
+entry,
+notebook tab,
+frame,
+scrolledwindow {
+    border-radius: 0px;
 }
 
 /* =============================================================================
@@ -45,7 +62,7 @@
     padding: 10px;
     margin: 8px 12px 0 0;
     border-radius: 0px;
-    border: 1px solid alpha(@accent_color, 0.20);
+    border: 1px solid alpha(@accent_color, 0.18);
     background-color: @headerbar_bg_color;
 }
 
@@ -73,20 +90,21 @@
 
 .thunar header.top tabs .reorderable-page {
     margin: 0;
-    transition: all ease 300ms;
+    border-radius: 0px;
+    border-bottom: 2px solid transparent;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 .thunar header.top tabs .reorderable-page + .reorderable-page {
-    margin: 0 0 0 10px;
+    margin: 0 0 0 8px;
 }
 
 .thunar header.top tabs .reorderable-page:hover {
     background-color: alpha(@accent_color, 0.08);
-
 }
 .thunar header.top tabs .reorderable-page:checked {
     color: @accent_color;
-    background-color: alpha(@accent_color, 0.15);
-
+    background-color: alpha(@accent_color, 0.12);
+    border-bottom: 2px solid @accent_color;
 }
 
 /* =============================================================================

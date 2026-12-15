@@ -1,26 +1,28 @@
 /* ==============================================================================
-   WAYBAR DYNAMIC COLORS (Auto-generated from Wallpaper)
+   WAYBAR DYNAMIC COLORS (Matte Slate & Chalky Mineral Palette)
    ============================================================================== */
-@define-color bg_main rgba(5, 11, 7, 0.82);
-@define-color bg_tooltip rgba(10, 22, 15, 0.95);
-@define-color bg_workspaces rgba(16, 38, 24, 0.45);
-@define-color bg_window rgba(16, 38, 24, 0.4);
-@define-color bg_clock rgba(16, 38, 24, 0.6);
-@define-color bg_module rgba(16, 38, 24, 0.5);
-@define-color bg_hover rgba(11, 76, 36, 0.65);
+@define-color bg_main rgba(38, 45, 51, 0.94);
+@define-color bg_tooltip rgba(44, 53, 59, 0.97);
+@define-color bg_workspaces rgba(32, 39, 43, 0.82);
+@define-color bg_window rgba(52, 63, 70, 0.45);
+@define-color bg_clock rgba(52, 63, 70, 0.55);
+@define-color bg_module rgba(52, 63, 70, 0.45);
+@define-color bg_hover rgba(61, 76, 86, 0.72);
 
-@define-color border_subtle rgba(12, 255, 105, 0.25);
-@define-color border_clock rgba(12, 255, 105, 0.35);
-@define-color glow_active rgba(12, 255, 105, 0.55);
-@define-color glow_hover rgba(12, 255, 105, 0.3);
+@define-color border_subtle rgba(75, 91, 102, 0.45);
+@define-color border_clock rgba(75, 91, 102, 0.55);
+@define-color glow_active rgba(86, 143, 181, 0.4);
+@define-color glow_hover rgba(86, 143, 181, 0.22);
 
-@define-color fg_main #E1F4E8;
-@define-color fg_dim #819E8C;
-@define-color fg_dark #050B07;
-@define-color primary #0CFF69;
-@define-color secondary #0C9959;
-@define-color tertiary #24F2D3;
-@define-color mint #7BE098;
-@define-color lime #8DF49A;
-@define-color teal #1DF9CA;
-@define-color error #FF5555;
+@define-color fg_main #D5DBE0;
+@define-color fg_dim #869199;
+@define-color fg_dark #1E2428;
+@define-color primary #568FB5;
+@define-color secondary #47657F;
+@define-color tertiary #9E86B0;
+@define-color mint #8CA68B;
+@define-color lime #C7B697;
+@define-color sand #C7B697;
+@define-color heather #9E86B0;
+@define-color teal #789FA9;
+@define-color error #B86E78;

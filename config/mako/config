@@ -1,13 +1,13 @@
 # ==============================================================================
-# MAKO NOTIFICATIONS - SHARP TERMINAL-FIRST (Auto-generated from Wallpaper)
+# MAKO NOTIFICATIONS - SHARP MATTE SLATE (Auto-generated)
 # ==============================================================================
 
 font=JetBrainsMono Nerd Font 10.5
 width=340
 height=120
 margin=10
-padding=12,14
-border-size=2
+padding=12,16
+border-size=1
 border-radius=0
 icons=1
 max-icon-size=32
@@ -16,11 +16,11 @@ anchor=top-right
 max-visible=4
 layer=overlay
 
-background-color=#050B07F2
-text-color=#E1F4E8
-border-color=#0CFF69
-progress-color=over #0CFF6933
+background-color=#262D33F5
+text-color=#D5DBE0
+border-color=#577D96
+progress-color=over #568FB533
 
 [urgency=high]
-border-color=#FF5555
+border-color=#B86E78
 default-timeout=0

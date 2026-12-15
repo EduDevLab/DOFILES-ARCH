@@ -8,6 +8,7 @@
 //   - Hover-to-expand with Cairo laser charge sweep + hide-delay drain rail.
 //   - Strict 0px-radius terminal aesthetic with dynamic wallpaper & per-song colors.
 //   - 4 tabs: Spotify (cover art + spectrum + synced lyrics), Pomodoro, LocalSend, Sys.
+//   - Fullscreen song mode: minimalist ambient gallery view + editorial synced lyrics.
 // ==============================================================================
 
 #include "common.hpp"
@@ -18,6 +19,7 @@
 #include <chrono>
 #include <cmath>
 #include <csignal>
+#include <ctime>
 #include <curl/curl.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <gdk/gdk.h>
@@ -30,6 +32,7 @@
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <pango/pango.h>
+#include <pango/pangocairo.h>
 #include <poll.h>
 #include <regex>
 #include <sys/socket.h>
@@ -183,16 +186,16 @@ std::string load_lang() {
 }
 
 struct Palette {
-    std::string bg           = "#060B08";
-    std::string bg_alt       = "#0D1711";
-    std::string bg_highlight = "#14261B";
-    std::string bg_visual    = "#13472A";
-    std::string fg           = "#E2F4E9";
-    std::string fg_dim       = "#839E8E";
-    std::string primary      = "#19FF76";
-    std::string secondary    = "#139960";
-    std::string teal         = "#29F9D1";
-    std::string error        = "#FF5555";
+    std::string bg           = "#262A33";
+    std::string bg_alt       = "#2C313C";
+    std::string bg_highlight = "#343A46";
+    std::string bg_visual    = "#3E4656";
+    std::string fg           = "#D4D8E0";
+    std::string fg_dim       = "#858B98";
+    std::string primary      = "#7392B2";
+    std::string secondary    = "#56697E";
+    std::string teal         = "#789FA9";
+    std::string error        = "#B86E78";
 };
 
 Palette load_palette() {
@@ -288,6 +291,15 @@ std::string format_mmss(double seconds) {
     int s = std::max(0, static_cast<int>(seconds));
     char buf[16];
     std::snprintf(buf, sizeof(buf), "%02d:%02d", s / 60, s % 60);
+    return buf;
+}
+
+std::string local_clock_hhmm() {
+    std::time_t now = std::time(nullptr);
+    std::tm tm_val{};
+    localtime_r(&now, &tm_val);
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "%02d:%02d", tm_val.tm_hour, tm_val.tm_min);
     return buf;
 }
 
@@ -1100,11 +1112,11 @@ std::optional<Palette> extract_art_palette(GdkPixbuf* pix, const Palette& base) 
 // ------------------------------------------------------------------------------
 class IslandApp {
 public:
-    IslandApp(bool start_expanded, std::string tab_override)
+    IslandApp(bool start_expanded, std::string tab_override, bool start_fullscreen = false)
         : cfg_(load_island_config()),
           lang_(load_lang()),
           palette_(load_palette()),
-          expanded_(start_expanded),
+          expanded_(start_expanded && !start_fullscreen),
           sys_tel_(read_sys_telemetry_fast()) {
         lyrics_visible_ = cfg_.show_lyrics;
         media_.polled_at = mono_now();
@@ -1167,16 +1179,20 @@ public:
         gtk_widget_show_all(expanded_view_);
         gtk_widget_set_visible(lyrics_wrap_, lyrics_visible_ ? TRUE : FALSE);
         gtk_widget_show(mode_stack_);
-        gtk_stack_set_visible_child_name(GTK_STACK(mode_stack_), start_expanded ? "expanded" : "collapsed");
+        gtk_stack_set_visible_child_name(GTK_STACK(mode_stack_), (start_expanded && !start_fullscreen) ? "expanded" : "collapsed");
         gtk_layer_set_keyboard_mode(
             GTK_WINDOW(win_),
-            start_expanded ? GTK_LAYER_SHELL_KEYBOARD_MODE_ON_DEMAND : GTK_LAYER_SHELL_KEYBOARD_MODE_NONE
+            (start_expanded && !start_fullscreen) ? GTK_LAYER_SHELL_KEYBOARD_MODE_ON_DEMAND : GTK_LAYER_SHELL_KEYBOARD_MODE_NONE
         );
+        build_fullscreen_window();
         gtk_widget_show(win_);
         apply_language();
         schedule_tab_indicator_sync();
+        if (start_fullscreen) {
+            set_fullscreen(true, false);
+        }
 
-        if (start_expanded && init_tab == "localsend") {
+        if (!start_fullscreen && start_expanded && init_tab == "localsend") {
             main_idle([this]() { ls_scan_devices(); });
         } else if (start_expanded && init_tab == "sys") {
             refresh_sys_async();
@@ -1200,18 +1216,35 @@ public:
     ~IslandApp() {
         g_clear_object(&art_prev_pix_);
         g_clear_object(&art_curr_pix_);
+        g_clear_object(&fs_art_prev_pix_);
+        g_clear_object(&fs_art_curr_pix_);
         g_clear_object(&css_provider_);
     }
 
     bool handle_toggle_signal() {
         std::string req_tab;
+        bool req_fs = false;
         std::error_code ec;
         if (fs::is_regular_file(cmd_file_path(), ec)) {
             std::string raw = hypr::trim(hypr::read_file_fast(cmd_file_path()));
             fs::remove(cmd_file_path(), ec);
-            if (raw == "spotify" || raw == "pomodoro" || raw == "localsend" || raw == "sys") {
+            if (raw == "fullscreen") {
+                req_fs = true;
+            } else if (raw == "spotify" || raw == "pomodoro" || raw == "localsend" || raw == "sys") {
                 req_tab = raw;
             }
+        }
+        if (req_fs) {
+            set_fullscreen(!fullscreen_);
+            return true;
+        }
+        if (fullscreen_) {
+            if (!req_tab.empty()) {
+                switch_tab(req_tab, false);
+                fs_return_expanded_ = true;
+            }
+            set_fullscreen(false);
+            return true;
         }
         if (!req_tab.empty()) {
             if (expanded_ && current_tab() == req_tab) {
@@ -1240,6 +1273,10 @@ public:
         gtk_widget_set_visible(lyrics_wrap_, lyrics_visible_ ? TRUE : FALSE);
         schedule_tab_indicator_sync();
         resize_window();
+        if (fs_bg_canvas_) gtk_widget_queue_draw(fs_bg_canvas_);
+        if (fs_art_canvas_) gtk_widget_queue_draw(fs_art_canvas_);
+        if (fs_lyrics_canvas_) gtk_widget_queue_draw(fs_lyrics_canvas_);
+        if (fs_eq_canvas_) gtk_widget_queue_draw(fs_eq_canvas_);
         return true;
     }
 
@@ -1253,7 +1290,9 @@ public:
         if (resize_follow_id_) { g_source_remove(resize_follow_id_); resize_follow_id_ = 0; }
         if (tab_anim_id_) { g_source_remove(tab_anim_id_); tab_anim_id_ = 0; }
         if (eq_anim_id_) { g_source_remove(eq_anim_id_); eq_anim_id_ = 0; }
+        if (fs_anim_id_) { g_source_remove(fs_anim_id_); fs_anim_id_ = 0; }
         if (art_fade_id_) { g_source_remove(art_fade_id_); art_fade_id_ = 0; }
+        if (fs_art_fade_id_) { g_source_remove(fs_art_fade_id_); fs_art_fade_id_ = 0; }
         if (scroll_anim_id_) { g_source_remove(scroll_anim_id_); scroll_anim_id_ = 0; }
         if (vol_debounce_id_) { g_source_remove(vol_debounce_id_); vol_debounce_id_ = 0; }
         if (bright_debounce_id_) { g_source_remove(bright_debounce_id_); bright_debounce_id_ = 0; }
@@ -1270,12 +1309,15 @@ private:
     GtkCssProvider* css_provider_ = nullptr;
 
     std::atomic<bool> expanded_{true};
+    std::atomic<bool> fullscreen_{false};
     std::atomic<bool> stop_flag_{false};
     std::atomic<bool> quitting_{false};
     bool pinned_ = false;
     bool hovering_ = false;
     bool modal_open_ = false;
     bool seeking_ = false;
+    bool fs_seeking_ = false;
+    bool fs_return_expanded_ = false;
 
     guint ui_tick_id_ = 0;
     guint show_timer_id_ = 0;
@@ -1300,6 +1342,11 @@ private:
     double art_fade_alpha_ = 1.0;
     guint art_fade_id_ = 0;
 
+    GdkPixbuf* fs_art_prev_pix_ = nullptr;
+    GdkPixbuf* fs_art_curr_pix_ = nullptr;
+    double fs_art_fade_alpha_ = 1.0;
+    guint fs_art_fade_id_ = 0;
+
     std::array<double, 12> eq_levels_{};
     std::array<double, 12> eq_peaks_{};
     guint eq_anim_id_ = 0;
@@ -1320,6 +1367,29 @@ private:
     guint scroll_anim_id_ = 0;
     double scroll_target_ = 0.0;
     double manual_scroll_until_ = 0.0;
+
+    struct FsLyricHit {
+        double y0 = 0.0;
+        double y1 = 0.0;
+        double ts = 0.0;
+        int idx = -1;
+    };
+    guint fs_anim_id_ = 0;
+    std::vector<FsLyricHit> fs_lyric_hits_;
+    std::vector<double> fs_line_focus_;
+    std::vector<double> fs_line_hover_;
+    int fs_hover_idx_ = -1;
+    double fs_scroll_y_ = 0.0;
+    double fs_target_scroll_y_ = 0.0;
+    bool fs_scroll_inited_ = false;
+    double fs_manual_offset_ = 0.0;
+    double fs_manual_until_ = 0.0;
+    double fs_intro_started_ = 0.0;
+    double fs_plain_scroll_y_ = 0.0;
+    double fs_plain_max_scroll_ = 0.0;
+    std::string fs_plain_text_;
+    std::string fs_status_msg_ = "Sin reproducción";
+    bool fs_is_instrumental_ = false;
 
     MediaState media_{};
     bool ls_running_ = false;
@@ -1354,10 +1424,29 @@ private:
     GtkWidget* btn_tab_pomo_ = nullptr;
     GtkWidget* btn_tab_ls_ = nullptr;
     GtkWidget* btn_tab_sys_ = nullptr;
+    GtkWidget* btn_fs_ = nullptr;
     GtkWidget* btn_pin_ = nullptr;
     GtkWidget* lbl_hdr_pomo_ = nullptr;
     GtkWidget* rail_canvas_ = nullptr;
     GtkWidget* stack_ = nullptr;
+
+    // Fullscreen Song Mode widgets (Left: Song, Right: Animated Cairo/Pango Lyrics)
+    GtkWidget* fs_win_ = nullptr;
+    GtkWidget* fs_bg_canvas_ = nullptr;
+    GtkWidget* fs_lbl_clock_ = nullptr;
+    GtkWidget* fs_lbl_pomo_ = nullptr;
+    GtkWidget* fs_btn_exit_ = nullptr;
+    GtkWidget* fs_art_canvas_ = nullptr;
+    GtkWidget* fs_lbl_title_ = nullptr;
+    GtkWidget* fs_lbl_artist_ = nullptr;
+    GtkWidget* fs_lbl_pos_ = nullptr;
+    GtkWidget* fs_scale_pos_ = nullptr;
+    GtkWidget* fs_lbl_len_ = nullptr;
+    GtkWidget* fs_btn_prev_ = nullptr;
+    GtkWidget* fs_btn_play_ = nullptr;
+    GtkWidget* fs_btn_next_ = nullptr;
+    GtkWidget* fs_eq_canvas_ = nullptr;
+    GtkWidget* fs_lyrics_canvas_ = nullptr;
 
     // Spotify widgets
     GtkWidget* art_canvas_ = nullptr;
@@ -1370,6 +1459,7 @@ private:
     GtkWidget* lbl_len_ = nullptr;
     GtkWidget* btn_play_ = nullptr;
     GtkWidget* btn_lyrics_toggle_ = nullptr;
+    GtkWidget* btn_spotify_fs_ = nullptr;
     GtkWidget* lyrics_wrap_ = nullptr;
     GtkWidget* lbl_lyrics_tag_ = nullptr;
     GtkWidget* lyrics_scroll_ = nullptr;
@@ -1431,6 +1521,10 @@ private:
         return palette_;
     }
 
+    const Palette& fs_palette() const {
+        return spotify_palette_.has_value() ? *spotify_palette_ : palette_;
+    }
+
     void apply_language() {
         gtk_button_set_label(GTK_BUTTON(btn_lyrics_toggle_),
             (lyrics_visible_ ? t("󰄬 Letras", "󰄬 Lyrics") : t("󰄬 +Letras", "󰄬 +Lyrics")).c_str());
@@ -1449,12 +1543,25 @@ private:
         gtk_label_set_text(GTK_LABEL(lbl_clip_hdr_), t("󰅌  Portapapeles reciente", "󰅌  Recent clipboard").c_str());
         render_ls_peers();
         render_clip_items();
-        if (!synced_lines_.empty()) {
-            std::string src_tag = lyrics_source_.empty() ? "" : (" (" + lyrics_source_ + ")");
-            gtk_label_set_text(GTK_LABEL(lbl_lyrics_tag_),
-                t("󰄬  Letras sincronizadas" + src_tag, "󰄬  Synced lyrics" + src_tag).c_str());
-        } else {
-            gtk_label_set_text(GTK_LABEL(lbl_lyrics_tag_), t("󰄬  Letras", "󰄬  Lyrics").c_str());
+        gtk_label_set_text(GTK_LABEL(lbl_lyrics_tag_), t("󰄬  Letras", "󰄬  Lyrics").c_str());
+        if (btn_fs_) {
+            gtk_widget_set_tooltip_text(btn_fs_,
+                t("Modo pantalla completa (F)", "Fullscreen song mode (F)").c_str());
+        }
+        if (btn_spotify_fs_) {
+            gtk_button_set_label(GTK_BUTTON(btn_spotify_fs_), t("󰊓 Completa", "󰊓 Fullscreen").c_str());
+            gtk_widget_set_tooltip_text(btn_spotify_fs_,
+                t("Abrir canción y letras animadas en pantalla completa (F)", "Open song & animated lyrics in fullscreen (F)").c_str());
+        }
+        if (fs_btn_exit_) {
+            gtk_button_set_label(GTK_BUTTON(fs_btn_exit_), t("󰊔 Salir", "󰊔 Exit").c_str());
+            gtk_widget_set_tooltip_text(fs_btn_exit_,
+                t("Salir de pantalla completa (Esc / F)", "Exit fullscreen (Esc / F)").c_str());
+        }
+        if (!media_.active && fs_lbl_title_ && fs_lbl_artist_) {
+            gtk_label_set_text(GTK_LABEL(fs_lbl_title_), t("Sin reproducción", "Nothing playing").c_str());
+            gtk_label_set_text(GTK_LABEL(fs_lbl_artist_),
+                t("Reproduce una canción en Spotify", "Play a track in Spotify").c_str());
         }
     }
 
@@ -1546,7 +1653,24 @@ private:
             << ".spotify-section .lyrics-scroll { background-color: " << hex_to_rgba_css(sp.bg_alt, 0.78) << "; }\n"
             << ".spotify-section .lyric-btn:hover { background-color: " << hex_to_rgba_css(sp.primary, 0.08) << "; }\n"
             << ".spotify-section .lyric-btn.active { border-left: 2px solid " << sp.primary << "; background-color: " << hex_to_rgba_css(sp.primary, 0.14) << "; }\n"
-            << ".spotify-section .lyric-active { color: " << sp.primary << "; }\n";
+            << ".spotify-section .lyric-active { color: " << sp.primary << "; }\n"
+            << ".fs-top-bar { padding: 28px 44px 8px 44px; }\n"
+            << ".fs-clock { color: rgba(210, 220, 232, 0.62); font-size: 12.5px; font-weight: 600; letter-spacing: 0.6px; }\n"
+            << ".fs-pomo { color: " << hex_to_rgba_css(sp.primary, 0.85) << "; font-size: 11.5px; font-weight: 700; padding: 0 12px; }\n"
+            << ".fs-top-btn { background: transparent; color: rgba(210, 220, 232, 0.70); border: 1px solid rgba(210, 220, 232, 0.18); padding: 5px 12px; font-size: 11.5px; font-weight: 600; }\n"
+            << ".fs-top-btn:hover { color: #F4F7FA; border-color: " << hex_to_rgba_css(sp.primary, 0.60) << "; background-color: " << hex_to_rgba_css(sp.primary, 0.12) << "; }\n"
+            << ".fs-song-title { font-family: \"Adwaita Sans\", \"Open Sans\", \"Noto Sans\", \"Cantarell\", sans-serif; color: #F4F7FA; font-size: 27px; font-weight: 700; }\n"
+            << ".fs-song-artist { font-family: \"Adwaita Sans\", \"Open Sans\", \"Noto Sans\", \"Cantarell\", sans-serif; color: rgba(206, 216, 228, 0.78); font-size: 15px; font-weight: 400; }\n"
+            << ".fs-time-lbl { color: rgba(196, 208, 222, 0.64); font-size: 10.5px; font-weight: 500; }\n"
+            << ".fs-scale { padding: 4px 0; }\n"
+            << ".fs-scale trough { background-color: rgba(210, 220, 232, 0.18); min-height: 2px; }\n"
+            << ".fs-scale highlight { background-color: " << sp.primary << "; min-height: 2px; }\n"
+            << ".fs-scale slider { background-color: " << sp.primary << "; min-width: 6px; min-height: 6px; margin: -2px 0; border: none; }\n"
+            << ".fs-scale:hover slider { min-width: 8px; min-height: 8px; margin: -3px 0; }\n"
+            << ".fs-transport-btn { background: transparent; color: rgba(220, 228, 238, 0.78); border: 1px solid transparent; padding: 6px 12px; font-size: 15px; }\n"
+            << ".fs-transport-btn:hover { color: #F4F7FA; border-color: " << hex_to_rgba_css(sp.primary, 0.52) << "; background-color: " << hex_to_rgba_css(sp.primary, 0.10) << "; }\n"
+            << ".fs-play-btn { background-color: " << hex_to_rgba_css(sp.primary, 0.14) << "; color: " << sp.primary << "; border: 1px solid " << hex_to_rgba_css(sp.primary, 0.75) << "; padding: 6px 18px; font-size: 15px; }\n"
+            << ".fs-play-btn:hover { background-color: " << sp.primary << "; color: " << sp.bg << "; border-color: " << sp.primary << "; }\n";
 
         if (!css_provider_) {
             if (GdkScreen* screen = gtk_widget_get_screen(win_)) {
@@ -1569,8 +1693,13 @@ private:
         GtkWidget* ev = gtk_event_box_new();
         gtk_event_box_set_visible_window(GTK_EVENT_BOX(ev), FALSE);
         gtk_widget_add_events(ev, GDK_BUTTON_PRESS_MASK | GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK);
-        g_signal_connect(ev, "button-press-event", G_CALLBACK(+[](GtkWidget*, GdkEventButton*, gpointer d) -> gboolean {
-            static_cast<IslandApp*>(d)->set_expanded(true);
+        g_signal_connect(ev, "button-press-event", G_CALLBACK(+[](GtkWidget*, GdkEventButton* bev, gpointer d) -> gboolean {
+            auto* self = static_cast<IslandApp*>(d);
+            if (bev && bev->button == 3) {
+                self->set_fullscreen(true, false);
+            } else {
+                self->set_expanded(true);
+            }
             return TRUE;
         }), this);
 
@@ -1640,12 +1769,18 @@ private:
         gtk_widget_set_tooltip_text(btn_pin_, "Fijar abierta (evita auto-ocultar)");
         connect_clicked(btn_pin_, [this](GtkButton*) { toggle_pin(); });
 
+        btn_fs_ = gtk_button_new_with_label("󰊓");
+        add_css_class(btn_fs_, "icon-btn");
+        gtk_widget_set_tooltip_text(btn_fs_, "Modo pantalla completa (F)");
+        connect_clicked(btn_fs_, [this](GtkButton*) { set_fullscreen(true, true); });
+
         lbl_hdr_pomo_ = gtk_label_new("");
         add_css_class(lbl_hdr_pomo_, "hdr-pomo");
 
         gtk_box_pack_end(GTK_BOX(header_box_), btn_hide, FALSE, FALSE, 0);
-        gtk_box_pack_end(GTK_BOX(header_box_), btn_pin_, FALSE, FALSE, 2);
-        gtk_box_pack_end(GTK_BOX(header_box_), lbl_hdr_pomo_, FALSE, FALSE, 4);
+        gtk_box_pack_end(GTK_BOX(header_box_), btn_pin_, FALSE, FALSE, 1);
+        gtk_box_pack_end(GTK_BOX(header_box_), btn_fs_, FALSE, FALSE, 1);
+        gtk_box_pack_end(GTK_BOX(header_box_), lbl_hdr_pomo_, FALSE, FALSE, 3);
 
         rail_canvas_ = gtk_drawing_area_new();
         gtk_widget_set_size_request(rail_canvas_, -1, 2);
@@ -1758,6 +1893,11 @@ private:
         add_css_class(btn_lyrics_toggle_, "small-btn");
         connect_clicked(btn_lyrics_toggle_, [this](GtkButton*) { toggle_lyrics(); });
 
+        btn_spotify_fs_ = gtk_button_new_with_label("󰊓 Completa");
+        gtk_widget_set_tooltip_text(btn_spotify_fs_, "Abrir canción y letras animadas en pantalla completa (F)");
+        add_css_class(btn_spotify_fs_, "small-btn");
+        connect_clicked(btn_spotify_fs_, [this](GtkButton*) { set_fullscreen(true, true); });
+
         GtkWidget* btn_spotify = gtk_button_new_with_label("󰓇");
         gtk_widget_set_tooltip_text(btn_spotify, "Abrir / enfocar Spotify");
         add_css_class(btn_spotify, "small-btn");
@@ -1767,6 +1907,7 @@ private:
         gtk_box_pack_start(GTK_BOX(ctrl), btn_play_, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(ctrl), btn_next, FALSE, FALSE, 0);
         gtk_box_pack_end(GTK_BOX(ctrl), btn_spotify, FALSE, FALSE, 0);
+        gtk_box_pack_end(GTK_BOX(ctrl), btn_spotify_fs_, FALSE, FALSE, 0);
         gtk_box_pack_end(GTK_BOX(ctrl), btn_lyrics_toggle_, FALSE, FALSE, 0);
         gtk_box_pack_end(GTK_BOX(info), ctrl, FALSE, FALSE, 0);
 
@@ -1798,7 +1939,7 @@ private:
         lyrics_vbox_ = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
         gtk_container_add(GTK_CONTAINER(lyrics_scroll_), lyrics_vbox_);
         gtk_box_pack_start(GTK_BOX(lyrics_wrap_), lyrics_scroll_, TRUE, TRUE, 0);
-        set_lyrics_message("Reproduce música en Spotify para ver letras sincronizadas");
+        set_lyrics_message("Sin reproducción");
         gtk_box_pack_start(GTK_BOX(root), lyrics_wrap_, TRUE, TRUE, 0);
 
         return root;
@@ -1912,7 +2053,7 @@ private:
         add_css_class(drop_inner, "dropzone");
         lbl_ls_drop_ = gtk_label_new("󰑊  ARRASTRA ARCHIVOS PARA ENVIAR DIRECTO");
         add_css_class(lbl_ls_drop_, "track-title");
-        lbl_ls_info_ = gtk_label_new("Envío nativo LocalSend v2 desde esta barra");
+        lbl_ls_info_ = gtk_label_new("");
         gtk_label_set_ellipsize(GTK_LABEL(lbl_ls_info_), PANGO_ELLIPSIZE_END);
         gtk_label_set_max_width_chars(GTK_LABEL(lbl_ls_info_), 52);
         add_css_class(lbl_ls_info_, "track-sub");
@@ -2088,6 +2229,195 @@ private:
         clip_box_ = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
         gtk_box_pack_start(GTK_BOX(root), clip_box_, FALSE, FALSE, 0);
         return root;
+    }
+
+    void build_fullscreen_window() {
+        fs_win_ = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+        gtk_window_set_title(GTK_WINDOW(fs_win_), "Hyprland Dynamic Island Fullscreen");
+        gtk_window_set_decorated(GTK_WINDOW(fs_win_), FALSE);
+        gtk_window_set_resizable(GTK_WINDOW(fs_win_), TRUE);
+        gtk_widget_set_app_paintable(fs_win_, TRUE);
+        if (GdkScreen* screen = gtk_widget_get_screen(fs_win_)) {
+            if (GdkVisual* vis = gdk_screen_get_rgba_visual(screen)) {
+                gtk_widget_set_visual(fs_win_, vis);
+            }
+        }
+
+        g_signal_connect(fs_win_, "delete-event", G_CALLBACK(+[](GtkWidget*, GdkEvent*, gpointer d) -> gboolean {
+            static_cast<IslandApp*>(d)->set_fullscreen(false);
+            return TRUE;
+        }), this);
+        g_signal_connect(fs_win_, "key-press-event", G_CALLBACK(+[](GtkWidget*, GdkEventKey* ev, gpointer d) -> gboolean {
+            return static_cast<IslandApp*>(d)->on_fs_key_press(ev);
+        }), this);
+
+        gtk_layer_init_for_window(GTK_WINDOW(fs_win_));
+        gtk_layer_set_layer(GTK_WINDOW(fs_win_), GTK_LAYER_SHELL_LAYER_OVERLAY);
+        gtk_layer_set_namespace(GTK_WINDOW(fs_win_), "hypr-island-fs");
+        gtk_layer_set_exclusive_zone(GTK_WINDOW(fs_win_), -1);
+        gtk_layer_set_anchor(GTK_WINDOW(fs_win_), GTK_LAYER_SHELL_EDGE_TOP, TRUE);
+        gtk_layer_set_anchor(GTK_WINDOW(fs_win_), GTK_LAYER_SHELL_EDGE_BOTTOM, TRUE);
+        gtk_layer_set_anchor(GTK_WINDOW(fs_win_), GTK_LAYER_SHELL_EDGE_LEFT, TRUE);
+        gtk_layer_set_anchor(GTK_WINDOW(fs_win_), GTK_LAYER_SHELL_EDGE_RIGHT, TRUE);
+        gtk_layer_set_keyboard_mode(GTK_WINDOW(fs_win_), GTK_LAYER_SHELL_KEYBOARD_MODE_EXCLUSIVE);
+
+        GtkWidget* overlay = gtk_overlay_new();
+        gtk_container_add(GTK_CONTAINER(fs_win_), overlay);
+
+        fs_bg_canvas_ = gtk_drawing_area_new();
+        gtk_widget_set_hexpand(fs_bg_canvas_, TRUE);
+        gtk_widget_set_vexpand(fs_bg_canvas_, TRUE);
+        g_signal_connect(fs_bg_canvas_, "draw", G_CALLBACK(+[](GtkWidget* w, cairo_t* cr, gpointer d) -> gboolean {
+            return static_cast<IslandApp*>(d)->draw_fs_backdrop(w, cr);
+        }), this);
+        gtk_container_add(GTK_CONTAINER(overlay), fs_bg_canvas_);
+
+        GtkWidget* content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+        gtk_widget_set_hexpand(content, TRUE);
+        gtk_widget_set_vexpand(content, TRUE);
+        gtk_overlay_add_overlay(GTK_OVERLAY(overlay), content);
+
+        // Minimalist top bar: quiet clock on left, exit fullscreen on right
+        GtkWidget* top_bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        add_css_class(top_bar, "fs-top-bar");
+        fs_lbl_clock_ = gtk_label_new(local_clock_hhmm().c_str());
+        add_css_class(fs_lbl_clock_, "fs-clock");
+        fs_lbl_pomo_ = gtk_label_new("");
+        add_css_class(fs_lbl_pomo_, "fs-pomo");
+
+        fs_btn_exit_ = gtk_button_new_with_label("󰊔 Salir");
+        add_css_class(fs_btn_exit_, "fs-top-btn");
+        connect_clicked(fs_btn_exit_, [this](GtkButton*) { set_fullscreen(false); });
+
+        gtk_box_pack_start(GTK_BOX(top_bar), fs_lbl_clock_, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(top_bar), fs_lbl_pomo_, FALSE, FALSE, 0);
+        gtk_box_pack_end(GTK_BOX(top_bar), fs_btn_exit_, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(content), top_bar, FALSE, FALSE, 0);
+
+        // Main Split Stage: Song on the Left (340px grid) + Animated Lyrics on the Right (580px stage)
+        GtkWidget* stage_wrap = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+        gtk_widget_set_hexpand(stage_wrap, TRUE);
+        gtk_widget_set_vexpand(stage_wrap, TRUE);
+        gtk_widget_set_halign(stage_wrap, GTK_ALIGN_CENTER);
+        gtk_widget_set_valign(stage_wrap, GTK_ALIGN_CENTER);
+        gtk_widget_set_margin_bottom(stage_wrap, 24);
+
+        GtkWidget* split_stage = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 84);
+        gtk_widget_set_halign(split_stage, GTK_ALIGN_CENTER);
+        gtk_widget_set_valign(split_stage, GTK_ALIGN_CENTER);
+
+        // LEFT COLUMN: The Song (Cover Art + Title + Artist + 2px Timeline + Transport + Spectrum)
+        GtkWidget* song_col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+        gtk_widget_set_valign(song_col, GTK_ALIGN_CENTER);
+        gtk_widget_set_size_request(song_col, 340, -1);
+
+        fs_art_canvas_ = gtk_drawing_area_new();
+        gtk_widget_set_size_request(fs_art_canvas_, 340, 340);
+        gtk_widget_set_halign(fs_art_canvas_, GTK_ALIGN_START);
+        g_signal_connect(fs_art_canvas_, "draw", G_CALLBACK(+[](GtkWidget* w, cairo_t* cr, gpointer d) -> gboolean {
+            return static_cast<IslandApp*>(d)->draw_fs_art_canvas(w, cr);
+        }), this);
+        gtk_box_pack_start(GTK_BOX(song_col), fs_art_canvas_, FALSE, FALSE, 0);
+
+        fs_lbl_title_ = gtk_label_new("Sin reproducción");
+        gtk_widget_set_margin_top(fs_lbl_title_, 24);
+        gtk_label_set_xalign(GTK_LABEL(fs_lbl_title_), 0.0f);
+        gtk_label_set_line_wrap(GTK_LABEL(fs_lbl_title_), TRUE);
+        gtk_label_set_lines(GTK_LABEL(fs_lbl_title_), 2);
+        gtk_label_set_ellipsize(GTK_LABEL(fs_lbl_title_), PANGO_ELLIPSIZE_END);
+        gtk_label_set_max_width_chars(GTK_LABEL(fs_lbl_title_), 24);
+        add_css_class(fs_lbl_title_, "fs-song-title");
+        gtk_box_pack_start(GTK_BOX(song_col), fs_lbl_title_, FALSE, FALSE, 0);
+
+        fs_lbl_artist_ = gtk_label_new("Reproduce una canción en Spotify");
+        gtk_widget_set_margin_top(fs_lbl_artist_, 6);
+        gtk_label_set_xalign(GTK_LABEL(fs_lbl_artist_), 0.0f);
+        gtk_label_set_ellipsize(GTK_LABEL(fs_lbl_artist_), PANGO_ELLIPSIZE_END);
+        gtk_label_set_max_width_chars(GTK_LABEL(fs_lbl_artist_), 36);
+        add_css_class(fs_lbl_artist_, "fs-song-artist");
+        gtk_box_pack_start(GTK_BOX(song_col), fs_lbl_artist_, FALSE, FALSE, 0);
+
+        fs_scale_pos_ = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 100.0, 1.0);
+        gtk_widget_set_margin_top(fs_scale_pos_, 20);
+        gtk_scale_set_draw_value(GTK_SCALE(fs_scale_pos_), FALSE);
+        add_css_class(fs_scale_pos_, "fs-scale");
+        g_signal_connect(fs_scale_pos_, "button-press-event", G_CALLBACK(+[](GtkWidget*, GdkEventButton*, gpointer d) -> gboolean {
+            static_cast<IslandApp*>(d)->fs_seeking_ = true;
+            return FALSE;
+        }), this);
+        g_signal_connect(fs_scale_pos_, "button-release-event", G_CALLBACK(+[](GtkWidget*, GdkEventButton*, gpointer d) -> gboolean {
+            return static_cast<IslandApp*>(d)->on_fs_seek_end();
+        }), this);
+        gtk_box_pack_start(GTK_BOX(song_col), fs_scale_pos_, FALSE, FALSE, 0);
+
+        GtkWidget* time_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        gtk_widget_set_margin_top(time_row, 2);
+        fs_lbl_pos_ = gtk_label_new("00:00");
+        add_css_class(fs_lbl_pos_, "fs-time-lbl");
+        fs_lbl_len_ = gtk_label_new("00:00");
+        add_css_class(fs_lbl_len_, "fs-time-lbl");
+        gtk_box_pack_start(GTK_BOX(time_row), fs_lbl_pos_, FALSE, FALSE, 0);
+        gtk_box_pack_end(GTK_BOX(time_row), fs_lbl_len_, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(song_col), time_row, FALSE, FALSE, 0);
+
+        GtkWidget* ctrl_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+        gtk_widget_set_margin_top(ctrl_row, 14);
+        fs_btn_prev_ = gtk_button_new_with_label("󰒮");
+        add_css_class(fs_btn_prev_, "fs-transport-btn");
+        connect_clicked(fs_btn_prev_, [this](GtkButton*) { media_action("previous"); });
+
+        fs_btn_play_ = gtk_button_new_with_label("󰐊");
+        add_css_class(fs_btn_play_, "fs-play-btn");
+        connect_clicked(fs_btn_play_, [this](GtkButton*) { media_action("play-pause"); });
+
+        fs_btn_next_ = gtk_button_new_with_label("󰒭");
+        add_css_class(fs_btn_next_, "fs-transport-btn");
+        connect_clicked(fs_btn_next_, [this](GtkButton*) { media_action("next"); });
+
+        fs_eq_canvas_ = gtk_drawing_area_new();
+        gtk_widget_set_size_request(fs_eq_canvas_, 96, 12);
+        gtk_widget_set_valign(fs_eq_canvas_, GTK_ALIGN_CENTER);
+        g_signal_connect(fs_eq_canvas_, "draw", G_CALLBACK(+[](GtkWidget* w, cairo_t* cr, gpointer d) -> gboolean {
+            return static_cast<IslandApp*>(d)->draw_fs_eq_canvas(w, cr);
+        }), this);
+
+        gtk_box_pack_start(GTK_BOX(ctrl_row), fs_btn_prev_, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(ctrl_row), fs_btn_play_, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(ctrl_row), fs_btn_next_, FALSE, FALSE, 0);
+        gtk_box_pack_end(GTK_BOX(ctrl_row), fs_eq_canvas_, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(song_col), ctrl_row, FALSE, FALSE, 0);
+
+        gtk_box_pack_start(GTK_BOX(split_stage), song_col, FALSE, FALSE, 0);
+
+        // RIGHT COLUMN: 60fps Cairo + Pango Animated Lyrics Stage
+        fs_lyrics_canvas_ = gtk_drawing_area_new();
+        gtk_widget_set_size_request(fs_lyrics_canvas_, 580, 520);
+        gtk_widget_set_valign(fs_lyrics_canvas_, GTK_ALIGN_CENTER);
+        gtk_widget_add_events(fs_lyrics_canvas_,
+            GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK | GDK_LEAVE_NOTIFY_MASK |
+            GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK);
+        g_signal_connect(fs_lyrics_canvas_, "draw", G_CALLBACK(+[](GtkWidget* w, cairo_t* cr, gpointer d) -> gboolean {
+            return static_cast<IslandApp*>(d)->draw_fs_lyrics_canvas(w, cr);
+        }), this);
+        g_signal_connect(fs_lyrics_canvas_, "motion-notify-event", G_CALLBACK(+[](GtkWidget* w, GdkEventMotion* ev, gpointer d) -> gboolean {
+            return static_cast<IslandApp*>(d)->on_fs_lyrics_motion(w, ev);
+        }), this);
+        g_signal_connect(fs_lyrics_canvas_, "leave-notify-event", G_CALLBACK(+[](GtkWidget* w, GdkEventCrossing*, gpointer d) -> gboolean {
+            return static_cast<IslandApp*>(d)->on_fs_lyrics_leave(w);
+        }), this);
+        g_signal_connect(fs_lyrics_canvas_, "button-press-event", G_CALLBACK(+[](GtkWidget*, GdkEventButton* ev, gpointer d) -> gboolean {
+            return static_cast<IslandApp*>(d)->on_fs_lyrics_press(ev);
+        }), this);
+        g_signal_connect(fs_lyrics_canvas_, "scroll-event", G_CALLBACK(+[](GtkWidget*, GdkEventScroll* ev, gpointer d) -> gboolean {
+            return static_cast<IslandApp*>(d)->on_fs_lyrics_scroll(ev);
+        }), this);
+
+        gtk_box_pack_start(GTK_BOX(split_stage), fs_lyrics_canvas_, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(stage_wrap), split_stage, TRUE, TRUE, 0);
+        gtk_box_pack_start(GTK_BOX(content), stage_wrap, TRUE, TRUE, 0);
+
+        gtk_widget_show_all(overlay);
+        gtk_widget_set_visible(fs_lbl_pomo_, FALSE);
     }
 
     // --------------------------------------------------------------------------
@@ -2269,6 +2599,522 @@ private:
         return FALSE;
     }
 
+    gboolean draw_fs_backdrop(GtkWidget* widget, cairo_t* cr) {
+        int w = std::max(1, gtk_widget_get_allocated_width(widget));
+        int h = std::max(1, gtk_widget_get_allocated_height(widget));
+        const Palette& pal = fs_palette();
+        RGB bg = hex_to_rgb(pal.bg);
+        RGB pr = hex_to_rgb(pal.primary);
+        RGB sc = hex_to_rgb(pal.secondary);
+
+        // Pure opaque deep obsidian canvas subtly tinted by the active song palette (zero window bleed)
+        cairo_set_source_rgba(cr, bg.r * 0.68, bg.g * 0.68, bg.b * 0.68, 1.0);
+        cairo_rectangle(cr, 0, 0, w, h);
+        cairo_fill(cr);
+
+        // Soft ambient gallery aura centered directly behind the 340px album cover
+        double cx = w * 0.50 - 332.0;
+        double cy = h * 0.43;
+        double radius = std::min(w, h) * 0.68;
+        cairo_pattern_t* aura = cairo_pattern_create_radial(cx, cy, 18.0, cx, cy, std::max(120.0, radius));
+        double peak_a = media_.active ? 0.165 : 0.055;
+        cairo_pattern_add_color_stop_rgba(aura, 0.0, pr.r, pr.g, pr.b, peak_a);
+        cairo_pattern_add_color_stop_rgba(aura, 0.45, sc.r, sc.g, sc.b, peak_a * 0.42);
+        cairo_pattern_add_color_stop_rgba(aura, 1.0, 0.0, 0.0, 0.0, 0.0);
+        cairo_set_source(cr, aura);
+        cairo_rectangle(cr, 0, 0, w, h);
+        cairo_fill(cr);
+        cairo_pattern_destroy(aura);
+
+        // Subtle secondary ambient glow behind the active verse stage on the right
+        if (media_.active && !synced_lines_.empty()) {
+            double rcx = w * 0.50 + 212.0;
+            double rcy = h * 0.45;
+            double rrad = std::min(w, h) * 0.46;
+            cairo_pattern_t* laura = cairo_pattern_create_radial(rcx, rcy, 12.0, rcx, rcy, std::max(80.0, rrad));
+            cairo_pattern_add_color_stop_rgba(laura, 0.0, pr.r, pr.g, pr.b, 0.055);
+            cairo_pattern_add_color_stop_rgba(laura, 1.0, 0.0, 0.0, 0.0, 0.0);
+            cairo_set_source(cr, laura);
+            cairo_rectangle(cr, 0, 0, w, h);
+            cairo_fill(cr);
+            cairo_pattern_destroy(laura);
+        }
+
+        // Delicate 1px vertical architectural divider centered between Song (left) and Lyrics (right)
+        double div_x = std::round(w * 0.50 - 117.0) + 0.5;
+        cairo_pattern_t* div_pat = cairo_pattern_create_linear(0, h * 0.18, 0, h * 0.82);
+        cairo_pattern_add_color_stop_rgba(div_pat, 0.0, pr.r, pr.g, pr.b, 0.0);
+        cairo_pattern_add_color_stop_rgba(div_pat, 0.5, pr.r, pr.g, pr.b, 0.16);
+        cairo_pattern_add_color_stop_rgba(div_pat, 1.0, pr.r, pr.g, pr.b, 0.0);
+        cairo_set_source(cr, div_pat);
+        cairo_rectangle(cr, div_x, h * 0.18, 1.0, h * 0.64);
+        cairo_fill(cr);
+        cairo_pattern_destroy(div_pat);
+
+        return FALSE;
+    }
+
+    gboolean draw_fs_art_canvas(GtkWidget* widget, cairo_t* cr) {
+        int w = std::max(1, gtk_widget_get_allocated_width(widget));
+        int h = std::max(1, gtk_widget_get_allocated_height(widget));
+        const Palette& pal = fs_palette();
+        RGB bg_alt = hex_to_rgb(pal.bg_alt);
+        RGB pr = hex_to_rgb(pal.primary);
+
+        // Gallery mat & 1px architectural hairline frame
+        cairo_set_source_rgba(cr, bg_alt.r * 0.85, bg_alt.g * 0.85, bg_alt.b * 0.85, 0.94);
+        cairo_rectangle(cr, 0, 0, w, h);
+        cairo_fill(cr);
+
+        cairo_set_line_width(cr, 1.0);
+        cairo_set_source_rgba(cr, pr.r, pr.g, pr.b, 0.36);
+        cairo_rectangle(cr, 0.5, 0.5, w - 1.0, h - 1.0);
+        cairo_stroke(cr);
+
+        constexpr double inset = 6.0;
+        double inner_w = std::max(4.0, w - 2.0 * inset);
+        double inner_h = std::max(4.0, h - 2.0 * inset);
+
+        auto paint_cover = [&](GdkPixbuf* pix, double alpha) {
+            int pw = std::max(1, gdk_pixbuf_get_width(pix));
+            int ph = std::max(1, gdk_pixbuf_get_height(pix));
+            double sc = std::max(inner_w / static_cast<double>(pw), inner_h / static_cast<double>(ph));
+            double dw = pw * sc;
+            double dh = ph * sc;
+            double ox = inset + (inner_w - dw) * 0.5;
+            double oy = inset + (inner_h - dh) * 0.5;
+            cairo_save(cr);
+            cairo_rectangle(cr, inset, inset, inner_w, inner_h);
+            cairo_clip(cr);
+            cairo_translate(cr, ox, oy);
+            cairo_scale(cr, sc, sc);
+            gdk_cairo_set_source_pixbuf(cr, pix, 0.0, 0.0);
+            cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BILINEAR);
+            cairo_paint_with_alpha(cr, std::clamp(alpha, 0.0, 1.0));
+            cairo_restore(cr);
+        };
+
+        if (fs_art_curr_pix_) {
+            if (fs_art_prev_pix_ && fs_art_fade_alpha_ < 0.999) {
+                paint_cover(fs_art_prev_pix_, 1.0 - fs_art_fade_alpha_);
+            }
+            paint_cover(fs_art_curr_pix_, fs_art_fade_alpha_);
+            cairo_set_source_rgba(cr, pr.r, pr.g, pr.b, 0.16);
+            cairo_rectangle(cr, inset + 0.5, inset + 0.5, inner_w - 1.0, inner_h - 1.0);
+            cairo_stroke(cr);
+            return FALSE;
+        }
+
+        // Minimalist geometric vinyl-sleeve wireframe when no cover art is active
+        cairo_set_source_rgba(cr, pr.r, pr.g, pr.b, 0.14);
+        for (double f : {0.16, 0.30, 0.42}) {
+            double pad = std::round(w * f) + 0.5;
+            double span = std::max(2.0, w - 2.0 * pad);
+            cairo_rectangle(cr, pad, pad, span, span);
+        }
+        cairo_stroke(cr);
+
+        cairo_set_source_rgba(cr, pr.r, pr.g, pr.b, 0.68);
+        cairo_rectangle(cr, w * 0.5 - 6.0, h * 0.5 - 6.0, 12.0, 12.0);
+        cairo_fill(cr);
+        return FALSE;
+    }
+
+    gboolean draw_fs_eq_canvas(GtkWidget* widget, cairo_t* cr) {
+        int w = std::max(1, gtk_widget_get_allocated_width(widget));
+        int h = std::max(1, gtk_widget_get_allocated_height(widget));
+        RGB pr = hex_to_rgb(fs_palette().primary);
+        constexpr int n_bars = 12;
+        constexpr int bar_w = 2;
+        constexpr int gap = 6;
+        int total_w = n_bars * bar_w + (n_bars - 1) * gap;
+        int x_start = std::max(0, w - total_w);
+        bool playing = media_.active && media_.status == "Playing";
+
+        for (int i = 0; i < n_bars; ++i) {
+            double lvl = playing ? eq_levels_[i] : 0.0;
+            int bx = x_start + i * (bar_w + gap);
+            int bh = playing ? std::max(2, static_cast<int>(std::round(lvl * h))) : 1;
+            int by = (h - bh) / 2;
+            cairo_set_source_rgba(cr, pr.r, pr.g, pr.b, playing ? (0.32 + 0.40 * lvl) : 0.18);
+            cairo_rectangle(cr, bx, by, bar_w, bh);
+            cairo_fill(cr);
+        }
+        return FALSE;
+    }
+
+    gboolean draw_fs_lyrics_canvas(GtkWidget* widget, cairo_t* cr) {
+        int w = std::max(1, gtk_widget_get_allocated_width(widget));
+        int h = std::max(1, gtk_widget_get_allocated_height(widget));
+        const Palette& pal = fs_palette();
+        RGB pr = hex_to_rgb(pal.primary);
+        RGB fg{0.955, 0.968, 0.985};
+        RGB dim{0.62 + 0.12 * pr.r, 0.66 + 0.12 * pr.g, 0.72 + 0.12 * pr.b};
+
+        fs_lyric_hits_.clear();
+        double now = mono_now();
+        double intro_raw = std::clamp((now - fs_intro_started_) / 0.50, 0.0, 1.0);
+        double intro_ease = 1.0 - std::pow(1.0 - intro_raw, 4.0);
+
+        cairo_push_group(cr);
+
+        if (!synced_lines_.empty()) {
+            size_t n = synced_lines_.size();
+            if (fs_line_focus_.size() != n) fs_line_focus_.assign(n, 0.0);
+            if (fs_line_hover_.size() != n) fs_line_hover_.assign(n, 0.0);
+
+            PangoLayout* layout = pango_cairo_create_layout(cr);
+            PangoFontDescription* fdesc = pango_font_description_new();
+            pango_font_description_set_family(fdesc, "Adwaita Sans, Open Sans, Noto Sans, Cantarell, Sans");
+            pango_font_description_set_size(fdesc, 17 * PANGO_SCALE);
+            int wrap_px = std::max(180, static_cast<int>((w - 64.0) / 1.18));
+            pango_layout_set_width(layout, wrap_px * PANGO_SCALE);
+            pango_layout_set_wrap(layout, PANGO_WRAP_WORD_CHAR);
+            pango_layout_set_spacing(layout, 4 * PANGO_SCALE);
+
+            std::vector<double> line_y(n, 0.0);
+            std::vector<double> line_rh(n, 0.0);
+            double cur_y = 0.0;
+            for (size_t i = 0; i < n; ++i) {
+                double f = fs_line_focus_[i];
+                double sc = 1.0 + 0.17 * f;
+                pango_font_description_set_weight(fdesc, f > 0.40 ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_MEDIUM);
+                pango_layout_set_font_description(layout, fdesc);
+                pango_layout_set_text(layout, synced_lines_[i].second.c_str(), -1);
+                int lw = 0, lh = 0;
+                pango_layout_get_pixel_size(layout, &lw, &lh);
+                double rh = std::max(20.0, static_cast<double>(lh) * sc);
+                line_y[i] = cur_y;
+                line_rh[i] = rh;
+                cur_y += rh + (22.0 + 12.0 * f);
+            }
+
+            int anchor_idx = std::clamp(active_lyric_idx_, 0, static_cast<int>(n) - 1);
+            fs_target_scroll_y_ = line_y[anchor_idx] + line_rh[anchor_idx] * 0.5;
+            if (!fs_scroll_inited_) {
+                fs_scroll_y_ = fs_target_scroll_y_;
+                fs_scroll_inited_ = true;
+            }
+
+            double focal_y = h * 0.43;
+            double pos = current_playback_pos();
+
+            // Rhythmic intro dots while waiting for the opening vocal verse
+            if (active_lyric_idx_ < 0 && synced_lines_[0].first > 0.8) {
+                double dots_y = focal_y + (line_y[0] - 32.0 - fs_scroll_y_);
+                for (int k = 0; k < 3; ++k) {
+                    double pulse = 0.5 + 0.5 * std::sin(now * 3.8 - k * 0.85);
+                    cairo_set_source_rgba(cr, pr.r, pr.g, pr.b, (0.22 + 0.65 * pulse) * intro_ease);
+                    cairo_rectangle(cr, 24.0 + k * 12.0, dots_y, 5.0, 5.0);
+                    cairo_fill(cr);
+                }
+            }
+
+            for (size_t i = 0; i < n; ++i) {
+                double f = fs_line_focus_[i];
+                double hv = fs_line_hover_[i];
+                double sc = 1.0 + 0.17 * f + 0.025 * hv * (1.0 - f);
+
+                double dist_idx = std::min(7.0, std::abs(static_cast<double>(static_cast<int>(i) - anchor_idx)));
+                double l_intro = std::clamp((intro_raw - dist_idx * 0.045) / 0.70, 0.0, 1.0);
+                double l_ease = 1.0 - std::pow(1.0 - l_intro, 3.0);
+                double intro_dy = (1.0 - l_ease) * 20.0;
+
+                double sy = focal_y + (line_y[i] - fs_scroll_y_) + intro_dy;
+                double rh = line_rh[i];
+                if (sy + rh < -28.0 || sy > h + 28.0) continue;
+
+                fs_lyric_hits_.push_back({sy - 8.0, sy + rh + 8.0, synced_lines_[i].first, static_cast<int>(i)});
+
+                double sx = 24.0 + 14.0 * f + 4.0 * hv * (1.0 - f);
+                double dy_norm = std::abs((sy + rh * 0.5) - focal_y) / (h * 0.54);
+                double dist_fade = std::clamp(1.0 - 0.62 * dy_norm * dy_norm, 0.12, 1.0);
+
+                pango_font_description_set_weight(fdesc, f > 0.40 ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_MEDIUM);
+                pango_layout_set_font_description(layout, fdesc);
+                pango_layout_set_text(layout, synced_lines_[i].second.c_str(), -1);
+
+                // 1. Animated left vertical indicator bar
+                if (f > 0.015) {
+                    double bh = std::max(3.0, rh * (0.26 + 0.74 * f));
+                    double by = sy + (rh - bh) * 0.5;
+                    cairo_set_source_rgba(cr, pr.r, pr.g, pr.b, 0.18 * f * l_ease);
+                    cairo_rectangle(cr, 4.5, by - 2.0, 5.5, bh + 4.0);
+                    cairo_fill(cr);
+                    cairo_set_source_rgba(cr, pr.r, pr.g, pr.b, 0.96 * f * l_ease);
+                    cairo_rectangle(cr, 6.0, by, 2.5, bh);
+                    cairo_fill(cr);
+                }
+
+                // 2. Base verse typography
+                double tr = fg.r, tg = fg.g, tb = fg.b;
+                double ta = 0.62;
+                if (static_cast<int>(i) < active_lyric_idx_) {
+                    double mix = std::clamp(std::max(f, hv * 0.80), 0.0, 1.0);
+                    tr = dim.r + (fg.r - dim.r) * mix;
+                    tg = dim.g + (fg.g - dim.g) * mix;
+                    tb = dim.b + (fg.b - dim.b) * mix;
+                    ta = (0.38 + 0.50 * f + 0.36 * hv) * dist_fade * l_ease;
+                } else if (static_cast<int>(i) == active_lyric_idx_) {
+                    ta = (0.50 + 0.34 * f) * l_ease;
+                } else {
+                    ta = (0.62 + 0.30 * f + 0.28 * hv) * dist_fade * l_ease;
+                }
+
+                cairo_save(cr);
+                cairo_translate(cr, sx, sy);
+                cairo_scale(cr, sc, sc);
+                cairo_set_source_rgba(cr, tr, tg, tb, std::clamp(ta, 0.0, 1.0));
+                pango_cairo_show_layout(cr, layout);
+                cairo_restore(cr);
+
+                // 3. Live karaoke gradient sweep across active verse (smoothly cooling on outgoing verse)
+                if (f > 0.035) {
+                    double vprog = 1.0;
+                    if (static_cast<int>(i) == active_lyric_idx_) {
+                        double t0 = synced_lines_[i].first;
+                        double t1 = (i + 1 < n) ? synced_lines_[i + 1].first
+                                                : (media_.length > t0 ? media_.length : t0 + 5.0);
+                        double span = std::clamp(t1 - t0, 0.65, 9.0);
+                        vprog = std::clamp((pos - t0) / span, 0.0, 1.0);
+                    } else if (static_cast<int>(i) > active_lyric_idx_) {
+                        vprog = 0.0;
+                    }
+
+                    if (vprog > 0.002) {
+                        int n_sub = std::max(1, pango_layout_get_line_count(layout));
+                        PangoLayoutIter* iter = pango_layout_get_iter(layout);
+                        for (int k = 0; k < n_sub; ++k) {
+                            PangoRectangle ink_r{}, log_r{};
+                            pango_layout_iter_get_line_extents(iter, &ink_r, &log_r);
+                            double lx = static_cast<double>(log_r.x) / PANGO_SCALE;
+                            double ly = static_cast<double>(log_r.y) / PANGO_SCALE;
+                            double lw = std::max(1.0, static_cast<double>(log_r.width) / PANGO_SCALE);
+                            double lh = static_cast<double>(log_r.height) / PANGO_SCALE;
+                            double sub_p = std::clamp(vprog * n_sub - static_cast<double>(k), 0.0, 1.0);
+
+                            if (sub_p > 0.002) {
+                                cairo_save(cr);
+                                cairo_translate(cr, sx, sy);
+                                cairo_scale(cr, sc, sc);
+                                cairo_rectangle(cr, lx - 2.0, ly - 4.0, lw * sub_p + 18.0, lh + 8.0);
+                                cairo_clip(cr);
+
+                                // Soft ambient glow behind sung syllables
+                                cairo_save(cr);
+                                cairo_translate(cr, 0.6, 0.8);
+                                cairo_set_source_rgba(cr, pr.r, pr.g, pr.b, 0.16 * f * l_ease);
+                                pango_cairo_show_layout(cr, layout);
+                                cairo_restore(cr);
+
+                                if (sub_p >= 0.995) {
+                                    cairo_set_source_rgba(cr, pr.r, pr.g, pr.b, 0.98 * f * l_ease);
+                                } else {
+                                    double edge = lx + lw * sub_p;
+                                    cairo_pattern_t* sweep = cairo_pattern_create_linear(edge - 14.0, 0.0, edge + 14.0, 0.0);
+                                    cairo_pattern_add_color_stop_rgba(sweep, 0.0, pr.r, pr.g, pr.b, 0.98 * f * l_ease);
+                                    cairo_pattern_add_color_stop_rgba(sweep, 1.0, pr.r, pr.g, pr.b, 0.0);
+                                    cairo_set_source(cr, sweep);
+                                    pango_cairo_show_layout(cr, layout);
+                                    cairo_pattern_destroy(sweep);
+                                    cairo_restore(cr);
+                                    if (!pango_layout_iter_next_line(iter)) break;
+                                    continue;
+                                }
+                                pango_cairo_show_layout(cr, layout);
+                                cairo_restore(cr);
+                            }
+                            if (!pango_layout_iter_next_line(iter)) break;
+                        }
+                        pango_layout_iter_free(iter);
+                    }
+                }
+
+                // 4. Subtle hover timestamp preview for click-to-seek
+                if (hv > 0.12 && static_cast<int>(i) != active_lyric_idx_) {
+                    PangoLayout* tlay = pango_cairo_create_layout(cr);
+                    PangoFontDescription* tf = pango_font_description_from_string("JetBrainsMono Nerd Font 9.5");
+                    pango_layout_set_font_description(tlay, tf);
+                    std::string ts_str = format_mmss(synced_lines_[i].first);
+                    pango_layout_set_text(tlay, ts_str.c_str(), -1);
+                    int tw = 0, th = 0;
+                    pango_layout_get_pixel_size(tlay, &tw, &th);
+                    cairo_set_source_rgba(cr, pr.r, pr.g, pr.b, 0.68 * hv * l_ease);
+                    cairo_move_to(cr, w - tw - 6.0, sy + (rh - th) * 0.5);
+                    pango_cairo_show_layout(cr, tlay);
+                    pango_font_description_free(tf);
+                    g_object_unref(tlay);
+                }
+            }
+
+            pango_font_description_free(fdesc);
+            g_object_unref(layout);
+        } else if (!fs_plain_text_.empty()) {
+            PangoLayout* layout = pango_cairo_create_layout(cr);
+            PangoFontDescription* fdesc = pango_font_description_new();
+            pango_font_description_set_family(fdesc, "Adwaita Sans, Open Sans, Noto Sans, Cantarell, Sans");
+            pango_font_description_set_size(fdesc, 16 * PANGO_SCALE);
+            pango_layout_set_font_description(layout, fdesc);
+            pango_layout_set_width(layout, std::max(180, w - 48) * PANGO_SCALE);
+            pango_layout_set_wrap(layout, PANGO_WRAP_WORD_CHAR);
+            pango_layout_set_spacing(layout, 8 * PANGO_SCALE);
+            pango_layout_set_text(layout, fs_plain_text_.c_str(), -1);
+
+            int lw = 0, lh = 0;
+            pango_layout_get_pixel_size(layout, &lw, &lh);
+            fs_plain_max_scroll_ = std::max(0.0, static_cast<double>(lh) - (h - 110.0));
+            fs_plain_scroll_y_ = std::clamp(fs_plain_scroll_y_, 0.0, fs_plain_max_scroll_);
+
+            cairo_set_source_rgba(cr, fg.r, fg.g, fg.b, 0.80 * intro_ease);
+            cairo_move_to(cr, 24.0, 52.0 - fs_plain_scroll_y_ + (1.0 - intro_ease) * 18.0);
+            pango_cairo_show_layout(cr, layout);
+
+            pango_font_description_free(fdesc);
+            g_object_unref(layout);
+        } else {
+            double mid_y = h * 0.46 + (1.0 - intro_ease) * 14.0;
+            for (int k = 0; k < 3; ++k) {
+                double pulse = (media_.active && media_.status == "Playing")
+                    ? (0.5 + 0.5 * std::sin(now * 2.8 - k * 0.8))
+                    : 0.25;
+                cairo_set_source_rgba(cr, pr.r, pr.g, pr.b, (0.18 + 0.45 * pulse) * intro_ease);
+                cairo_rectangle(cr, 24.0 + k * 12.0, mid_y - 20.0, 5.0, 5.0);
+                cairo_fill(cr);
+            }
+
+            PangoLayout* layout = pango_cairo_create_layout(cr);
+            PangoFontDescription* fdesc = pango_font_description_new();
+            pango_font_description_set_family(fdesc, "Adwaita Sans, Open Sans, Noto Sans, Cantarell, Sans");
+            pango_font_description_set_size(fdesc, 16 * PANGO_SCALE);
+            pango_layout_set_font_description(layout, fdesc);
+            pango_layout_set_text(layout, fs_status_msg_.c_str(), -1);
+            cairo_set_source_rgba(cr, dim.r, dim.g, dim.b, 0.56 * intro_ease);
+            cairo_move_to(cr, 24.0, mid_y);
+            pango_cairo_show_layout(cr, layout);
+            pango_font_description_free(fdesc);
+            g_object_unref(layout);
+        }
+
+        cairo_pop_group_to_source(cr);
+        cairo_pattern_t* fade = cairo_pattern_create_linear(0.0, 0.0, 0.0, h);
+        cairo_pattern_add_color_stop_rgba(fade, 0.00, 0.0, 0.0, 0.0, 0.0);
+        cairo_pattern_add_color_stop_rgba(fade, 0.12, 0.0, 0.0, 0.0, 1.0);
+        cairo_pattern_add_color_stop_rgba(fade, 0.86, 0.0, 0.0, 0.0, 1.0);
+        cairo_pattern_add_color_stop_rgba(fade, 1.00, 0.0, 0.0, 0.0, 0.0);
+        cairo_mask(cr, fade);
+        cairo_pattern_destroy(fade);
+
+        return FALSE;
+    }
+
+    void ensure_fs_anim_loop() {
+        if (fullscreen_ && !fs_anim_id_) {
+            fs_anim_id_ = main_timeout(16, [this]() { return step_fs_anim(); });
+        }
+    }
+
+    bool step_fs_anim() {
+        if (!fullscreen_) {
+            fs_anim_id_ = 0;
+            return false;
+        }
+        double pos = current_playback_pos();
+        if (media_.active) {
+            sync_lyric_highlight(pos);
+        }
+
+        size_t n = synced_lines_.size();
+        if (fs_line_focus_.size() != n) fs_line_focus_.assign(n, 0.0);
+        if (fs_line_hover_.size() != n) fs_line_hover_.assign(n, 0.0);
+
+        for (size_t i = 0; i < n; ++i) {
+            double tf = (static_cast<int>(i) == active_lyric_idx_) ? 1.0 : 0.0;
+            fs_line_focus_[i] += (tf - fs_line_focus_[i]) * 0.18;
+            if (std::abs(tf - fs_line_focus_[i]) < 0.002) fs_line_focus_[i] = tf;
+
+            double th = (static_cast<int>(i) == fs_hover_idx_) ? 1.0 : 0.0;
+            fs_line_hover_[i] += (th - fs_line_hover_[i]) * 0.25;
+            if (std::abs(th - fs_line_hover_[i]) < 0.002) fs_line_hover_[i] = th;
+        }
+
+        if (mono_now() >= fs_manual_until_ && std::abs(fs_manual_offset_) > 0.25) {
+            fs_manual_offset_ *= 0.88;
+            if (std::abs(fs_manual_offset_) <= 0.25) fs_manual_offset_ = 0.0;
+        }
+
+        if (fs_scroll_inited_) {
+            double goal = fs_target_scroll_y_ + fs_manual_offset_;
+            fs_scroll_y_ += (goal - fs_scroll_y_) * 0.15;
+        }
+
+        if (fs_lyrics_canvas_) gtk_widget_queue_draw(fs_lyrics_canvas_);
+        return true;
+    }
+
+    gboolean on_fs_lyrics_motion(GtkWidget* widget, GdkEventMotion* ev) {
+        int hit = -1;
+        for (const auto& h : fs_lyric_hits_) {
+            if (ev->y >= h.y0 && ev->y <= h.y1) {
+                hit = h.idx;
+                break;
+            }
+        }
+        if (hit != fs_hover_idx_) {
+            fs_hover_idx_ = hit;
+            if (GdkWindow* gw = gtk_widget_get_window(widget)) {
+                GdkDisplay* disp = gdk_window_get_display(gw);
+                GdkCursor* cur = hit >= 0 ? gdk_cursor_new_from_name(disp, "pointer") : nullptr;
+                gdk_window_set_cursor(gw, cur);
+                if (cur) g_object_unref(cur);
+            }
+        }
+        return FALSE;
+    }
+
+    gboolean on_fs_lyrics_leave(GtkWidget* widget) {
+        fs_hover_idx_ = -1;
+        if (GdkWindow* gw = gtk_widget_get_window(widget)) {
+            gdk_window_set_cursor(gw, nullptr);
+        }
+        return FALSE;
+    }
+
+    gboolean on_fs_lyrics_press(GdkEventButton* ev) {
+        if (!ev || ev->button != 1) return FALSE;
+        for (const auto& h : fs_lyric_hits_) {
+            if (ev->y >= h.y0 && ev->y <= h.y1) {
+                fs_manual_offset_ = 0.0;
+                fs_manual_until_ = 0.0;
+                seek_to(h.ts);
+                return TRUE;
+            }
+        }
+        return FALSE;
+    }
+
+    gboolean on_fs_lyrics_scroll(GdkEventScroll* ev) {
+        if (!ev) return FALSE;
+        double delta = 0.0;
+        if (ev->direction == GDK_SCROLL_UP) delta = -52.0;
+        else if (ev->direction == GDK_SCROLL_DOWN) delta = 52.0;
+        else if (ev->direction == GDK_SCROLL_SMOOTH) {
+            gdouble dx = 0.0, dy = 0.0;
+            if (gdk_event_get_scroll_deltas(reinterpret_cast<const GdkEvent*>(ev), &dx, &dy)) {
+                delta = dy * 42.0;
+            }
+        }
+        if (std::abs(delta) > 0.1) {
+            if (!synced_lines_.empty()) {
+                fs_manual_offset_ = std::clamp(fs_manual_offset_ + delta, -1200.0, 1200.0);
+                fs_manual_until_ = mono_now() + 3.4;
+            } else if (!fs_plain_text_.empty()) {
+                fs_plain_scroll_y_ = std::clamp(fs_plain_scroll_y_ + delta, 0.0, fs_plain_max_scroll_);
+            }
+            if (fs_lyrics_canvas_) gtk_widget_queue_draw(fs_lyrics_canvas_);
+        }
+        return TRUE;
+    }
+
     void schedule_tab_indicator_sync() {
         main_idle([this]() { sync_tab_indicator_target(); });
     }
@@ -2314,14 +3160,16 @@ private:
     }
 
     void ensure_eq_loop() {
-        bool should_run = expanded_ && current_tab() == "spotify" && media_.active && media_.status == "Playing";
+        bool vis = (expanded_ && current_tab() == "spotify") || fullscreen_;
+        bool should_run = vis && media_.active && media_.status == "Playing";
         if (should_run && !eq_anim_id_) {
             eq_anim_id_ = main_timeout(42, [this]() { return step_eq_anim(); });
         }
     }
 
     bool step_eq_anim() {
-        bool playing = expanded_ && current_tab() == "spotify" && media_.active && media_.status == "Playing";
+        bool vis = (expanded_ && current_tab() == "spotify") || fullscreen_;
+        bool playing = vis && media_.active && media_.status == "Playing";
         if (playing) {
             eq_phase_ += 0.36;
             double t = eq_phase_;
@@ -2337,7 +3185,8 @@ private:
                 if (nl > eq_peaks_[i]) eq_peaks_[i] = nl;
                 else eq_peaks_[i] = std::max(0.0, eq_peaks_[i] - 0.035);
             }
-            gtk_widget_queue_draw(eq_canvas_);
+            if (expanded_ && eq_canvas_) gtk_widget_queue_draw(eq_canvas_);
+            if (fullscreen_ && fs_eq_canvas_) gtk_widget_queue_draw(fs_eq_canvas_);
             return true;
         }
         bool alive = false;
@@ -2353,7 +3202,8 @@ private:
                 eq_peaks_[i] = 0.0;
             }
         }
-        gtk_widget_queue_draw(eq_canvas_);
+        if (expanded_ && eq_canvas_) gtk_widget_queue_draw(eq_canvas_);
+        if (fullscreen_ && fs_eq_canvas_) gtk_widget_queue_draw(fs_eq_canvas_);
         if (!alive) {
             eq_anim_id_ = 0;
             return false;
@@ -2381,6 +3231,35 @@ private:
             if (art_fade_alpha_ >= 1.0) {
                 g_clear_object(&art_prev_pix_);
                 art_fade_id_ = 0;
+                return false;
+            }
+            return true;
+        });
+    }
+
+    void start_fs_art_crossfade(GdkPixbuf* new_pix) {
+        if (fs_art_fade_id_) { g_source_remove(fs_art_fade_id_); fs_art_fade_id_ = 0; }
+        auto queue_fs_art = [this]() {
+            if (fs_art_canvas_) gtk_widget_queue_draw(fs_art_canvas_);
+        };
+        if (!fs_art_curr_pix_ || !new_pix) {
+            g_clear_object(&fs_art_prev_pix_);
+            g_clear_object(&fs_art_curr_pix_);
+            if (new_pix) fs_art_curr_pix_ = static_cast<GdkPixbuf*>(g_object_ref(new_pix));
+            fs_art_fade_alpha_ = 1.0;
+            queue_fs_art();
+            return;
+        }
+        g_clear_object(&fs_art_prev_pix_);
+        fs_art_prev_pix_ = fs_art_curr_pix_;
+        fs_art_curr_pix_ = static_cast<GdkPixbuf*>(g_object_ref(new_pix));
+        fs_art_fade_alpha_ = 0.06;
+        fs_art_fade_id_ = main_timeout(18, [this, queue_fs_art]() {
+            fs_art_fade_alpha_ = std::min(1.0, fs_art_fade_alpha_ + 0.10);
+            queue_fs_art();
+            if (fs_art_fade_alpha_ >= 1.0) {
+                g_clear_object(&fs_art_prev_pix_);
+                fs_art_fade_id_ = 0;
                 return false;
             }
             return true;
@@ -2588,6 +3467,105 @@ private:
         }
     }
 
+    void set_fullscreen(bool enable, std::optional<bool> from_expanded = std::nullopt) {
+        if (enable == fullscreen_.load(std::memory_order_relaxed)) return;
+        cancel_show_timer();
+        cancel_hide_timer();
+        if (resize_follow_id_) { g_source_remove(resize_follow_id_); resize_follow_id_ = 0; }
+        ++expand_gen_;
+
+        if (enable) {
+            fs_return_expanded_ = from_expanded.value_or(expanded_.load(std::memory_order_relaxed));
+            fullscreen_.store(true, std::memory_order_relaxed);
+            hovering_ = false;
+            fs_intro_started_ = mono_now();
+            fs_manual_offset_ = 0.0;
+            fs_manual_until_ = 0.0;
+            fs_scroll_inited_ = false;
+            gtk_widget_hide(win_);
+            if (fs_lbl_clock_) {
+                gtk_label_set_text(GTK_LABEL(fs_lbl_clock_), local_clock_hhmm().c_str());
+            }
+            gtk_widget_show(fs_win_);
+            if (fs_bg_canvas_) gtk_widget_queue_draw(fs_bg_canvas_);
+            if (fs_art_canvas_) gtk_widget_queue_draw(fs_art_canvas_);
+            if (fs_lyrics_canvas_) gtk_widget_queue_draw(fs_lyrics_canvas_);
+            ensure_eq_loop();
+            ensure_fs_anim_loop();
+            sync_lyric_highlight(current_playback_pos());
+        } else {
+            fullscreen_.store(false, std::memory_order_relaxed);
+            fs_seeking_ = false;
+            fs_hover_idx_ = -1;
+            gtk_widget_hide(fs_win_);
+            gtk_widget_show(win_);
+            if (fs_return_expanded_) {
+                set_expanded(true);
+                if (!pinned_ && !hovering_) schedule_hide();
+            } else {
+                expanded_.store(false, std::memory_order_relaxed);
+                hovering_ = false;
+                pinned_ = false;
+                remove_css_class(btn_pin_, "pinned");
+                gtk_widget_set_size_request(outer_, cfg_.width, -1);
+                gtk_widget_set_opacity(outer_, 1.0);
+                gtk_stack_set_visible_child_name(GTK_STACK(mode_stack_), "collapsed");
+                gtk_layer_set_keyboard_mode(GTK_WINDOW(win_), GTK_LAYER_SHELL_KEYBOARD_MODE_NONE);
+                gtk_window_resize(GTK_WINDOW(win_), 1, 1);
+                gtk_widget_queue_draw(hover_strip_);
+            }
+        }
+    }
+
+    gboolean on_fs_key_press(GdkEventKey* ev) {
+        if (ev->keyval == GDK_KEY_Escape || ev->keyval == GDK_KEY_q || ev->keyval == GDK_KEY_Q) {
+            fs_return_expanded_ = false;
+            set_fullscreen(false);
+            return TRUE;
+        }
+        if (ev->keyval == GDK_KEY_f || ev->keyval == GDK_KEY_F || ev->keyval == GDK_KEY_F11) {
+            set_fullscreen(false);
+            return TRUE;
+        }
+        if (ev->keyval == GDK_KEY_space || ev->keyval == GDK_KEY_k || ev->keyval == GDK_KEY_K) {
+            media_action("play-pause");
+            return TRUE;
+        }
+        if (ev->keyval == GDK_KEY_n || ev->keyval == GDK_KEY_N || ev->keyval == GDK_KEY_bracketright) {
+            media_action("next");
+            return TRUE;
+        }
+        if (ev->keyval == GDK_KEY_p || ev->keyval == GDK_KEY_P || ev->keyval == GDK_KEY_bracketleft) {
+            media_action("previous");
+            return TRUE;
+        }
+        if (ev->keyval == GDK_KEY_Left) {
+            if (ev->state & GDK_SHIFT_MASK) {
+                media_action("previous");
+            } else if (media_.active && media_.length > 0.5) {
+                seek_to(std::max(0.0, current_playback_pos() - 5.0));
+            }
+            return TRUE;
+        }
+        if (ev->keyval == GDK_KEY_Right) {
+            if (ev->state & GDK_SHIFT_MASK) {
+                media_action("next");
+            } else if (media_.active && media_.length > 0.5) {
+                seek_to(std::min(media_.length, current_playback_pos() + 5.0));
+            }
+            return TRUE;
+        }
+        if (ev->keyval == GDK_KEY_Up && hypr::has_bin("wpctl")) {
+            hypr::spawn_detached({"wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%+"});
+            return TRUE;
+        }
+        if (ev->keyval == GDK_KEY_Down && hypr::has_bin("wpctl")) {
+            hypr::spawn_detached({"wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%-"});
+            return TRUE;
+        }
+        return FALSE;
+    }
+
     void update_outer_theme_class() {
         if (current_tab() == "spotify" && spotify_palette_.has_value()) {
             add_css_class(outer_, "island-spotify-active");
@@ -2627,8 +3605,16 @@ private:
             return TRUE;
         }
         if (gtk_widget_has_focus(entry_ls_text_)) return FALSE;
-        if (ev->keyval == GDK_KEY_q) {
+        if (ev->keyval == GDK_KEY_q || ev->keyval == GDK_KEY_Q) {
             set_expanded(false);
+            return TRUE;
+        }
+        if (ev->keyval == GDK_KEY_f || ev->keyval == GDK_KEY_F || ev->keyval == GDK_KEY_F11) {
+            set_fullscreen(true, true);
+            return TRUE;
+        }
+        if (ev->keyval == GDK_KEY_space && current_tab() == "spotify") {
+            media_action("play-pause");
             return TRUE;
         }
         if (ev->keyval == GDK_KEY_Tab || ev->keyval == GDK_KEY_ISO_Left_Tab) {
@@ -2685,6 +3671,28 @@ private:
         }
         if (!hovering_) schedule_hide();
         manual_scroll_until_ = 0.0;
+        fs_manual_offset_ = 0.0;
+        fs_manual_until_ = 0.0;
+        request_lyric_resync();
+        return FALSE;
+    }
+
+    gboolean on_fs_seek_end() {
+        fs_seeking_ = false;
+        if (!media_.player_raw.empty() && media_.length > 0.0) {
+            double target_sec = gtk_range_get_value(GTK_RANGE(fs_scale_pos_));
+            media_.position = target_sec;
+            media_.polled_at = mono_now();
+            std::string player = media_.player_raw;
+            char buf[32];
+            std::snprintf(buf, sizeof(buf), "%.1f", target_sec);
+            std::string pos_s(buf);
+            std::thread([player, pos_s]() { playerctl_cmd({"position", pos_s}, player); }).detach();
+        }
+        manual_scroll_until_ = 0.0;
+        fs_manual_offset_ = 0.0;
+        fs_manual_until_ = 0.0;
+        sync_lyric_highlight(current_playback_pos());
         request_lyric_resync();
         return FALSE;
     }
@@ -2724,8 +3732,8 @@ private:
 
     void force_reload_lyrics() {
         if (!media_.active) return;
-        gtk_label_set_text(GTK_LABEL(lbl_lyrics_tag_), t("󰄬  RECARGANDO LETRAS...", "󰄬  RELOADING LYRICS...").c_str());
-        set_lyrics_message(t("Recargando letras...", "Reloading lyrics..."));
+        gtk_label_set_text(GTK_LABEL(lbl_lyrics_tag_), t("󰄬  Letras", "󰄬  Lyrics").c_str());
+        set_lyrics_message(t("Cargando...", "Loading..."));
         load_track_assets_async(current_track_key_, media_.artist, media_.title, media_.album, media_.length, "", true);
     }
 
@@ -2800,6 +3808,17 @@ private:
     void clear_lyrics_box() {
         clear_container(lyrics_vbox_);
         lyric_widgets_.clear();
+        fs_lyric_hits_.clear();
+        fs_line_focus_.clear();
+        fs_line_hover_.clear();
+        fs_hover_idx_ = -1;
+        fs_scroll_inited_ = false;
+        fs_manual_offset_ = 0.0;
+        fs_manual_until_ = 0.0;
+        fs_plain_text_.clear();
+        fs_plain_scroll_y_ = 0.0;
+        fs_plain_max_scroll_ = 0.0;
+        fs_is_instrumental_ = false;
         active_lyric_idx_ = -1;
         lyric_scroll_pending_ = false;
         lyrics_source_.clear();
@@ -2807,12 +3826,15 @@ private:
 
     void set_lyrics_message(const std::string& msg) {
         clear_lyrics_box();
+        fs_status_msg_ = msg;
+        fs_intro_started_ = mono_now();
         GtkWidget* lbl = gtk_label_new(msg.c_str());
         gtk_label_set_line_wrap(GTK_LABEL(lbl), TRUE);
         gtk_label_set_justify(GTK_LABEL(lbl), GTK_JUSTIFY_CENTER);
         add_css_class(lbl, "lyric-next");
         gtk_box_pack_start(GTK_BOX(lyrics_vbox_), lbl, TRUE, TRUE, 18);
         gtk_widget_show_all(lyrics_vbox_);
+        if (fs_lyrics_canvas_) gtk_widget_queue_draw(fs_lyrics_canvas_);
     }
 
     void seek_to(double seconds) {
@@ -2820,8 +3842,11 @@ private:
         media_.position = seconds;
         media_.polled_at = mono_now();
         manual_scroll_until_ = 0.0;
+        fs_manual_offset_ = 0.0;
+        fs_manual_until_ = 0.0;
         sync_lyric_highlight(seconds);
         request_lyric_resync();
+        if (fs_lyrics_canvas_) gtk_widget_queue_draw(fs_lyrics_canvas_);
         std::string player = media_.player_raw;
         char buf[32];
         std::snprintf(buf, sizeof(buf), "%.1f", seconds);
@@ -2855,6 +3880,7 @@ private:
                 }
             }
             lyric_scroll_pending_ = true;
+            if (fs_lyrics_canvas_) gtk_widget_queue_draw(fs_lyrics_canvas_);
         }
         if (lyric_scroll_pending_) try_scroll_to_active_lyric();
     }
@@ -2863,8 +3889,10 @@ private:
         if (track_key != current_track_key_) return;
         clear_lyrics_box();
         synced_lines_ = data.synced;
+        fs_intro_started_ = mono_now();
 
         if (data.instrumental) {
+            fs_is_instrumental_ = true;
             gtk_label_set_text(GTK_LABEL(lbl_lyrics_tag_), "󰎈  Instrumental");
             set_lyrics_message(t("Pista instrumental", "Instrumental track"));
             return;
@@ -2872,9 +3900,10 @@ private:
 
         if (!synced_lines_.empty()) {
             lyrics_source_ = data.source;
-            std::string src_tag = lyrics_source_.empty() ? "" : (" (" + lyrics_source_ + ")");
-            gtk_label_set_text(GTK_LABEL(lbl_lyrics_tag_),
-                t("󰄬  Letras sincronizadas" + src_tag, "󰄬  Synced lyrics" + src_tag).c_str());
+            fs_line_focus_.assign(synced_lines_.size(), 0.0);
+            fs_line_hover_.assign(synced_lines_.size(), 0.0);
+            fs_scroll_inited_ = false;
+            gtk_label_set_text(GTK_LABEL(lbl_lyrics_tag_), t("󰄬  Letras", "󰄬  Lyrics").c_str());
 
             GtkWidget* top_sp = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
             gtk_widget_set_size_request(top_sp, -1, 24);
@@ -2899,12 +3928,19 @@ private:
             gtk_widget_set_size_request(bot_sp, -1, 36);
             gtk_box_pack_start(GTK_BOX(lyrics_vbox_), bot_sp, FALSE, FALSE, 0);
             gtk_widget_show_all(lyrics_vbox_);
+
             sync_lyric_highlight(current_playback_pos());
+            if (active_lyric_idx_ >= 0 && active_lyric_idx_ < static_cast<int>(fs_line_focus_.size())) {
+                fs_line_focus_[active_lyric_idx_] = 1.0;
+            }
             request_lyric_resync();
+            if (fs_bg_canvas_) gtk_widget_queue_draw(fs_bg_canvas_);
+            if (fs_lyrics_canvas_) gtk_widget_queue_draw(fs_lyrics_canvas_);
             return;
         }
 
         if (!data.plain.empty()) {
+            fs_plain_text_ = data.plain;
             gtk_label_set_text(GTK_LABEL(lbl_lyrics_tag_), t("󰄬  Letras", "󰄬  Lyrics").c_str());
             GtkWidget* lbl = gtk_label_new(data.plain.c_str());
             gtk_label_set_line_wrap(GTK_LABEL(lbl), TRUE);
@@ -2913,18 +3949,15 @@ private:
             add_css_class(lbl, "lyric-next");
             gtk_box_pack_start(GTK_BOX(lyrics_vbox_), lbl, FALSE, FALSE, 6);
             gtk_widget_show_all(lyrics_vbox_);
+            if (fs_lyrics_canvas_) gtk_widget_queue_draw(fs_lyrics_canvas_);
             return;
         }
 
         gtk_label_set_text(GTK_LABEL(lbl_lyrics_tag_), t("󰄬  Letras", "󰄬  Lyrics").c_str());
-        if (data.error == "ssl") {
-            set_lyrics_message(t("Red/Firewall bloqueó los servidores de letras (certificado SSL)",
-                                 "Network/Firewall blocked lyrics servers (SSL certificate)"));
-        } else if (data.error == "network") {
-            set_lyrics_message(t("Sin conexión a los servidores de letras · pulsa 󰜉 para reintentar",
-                                 "Could not reach lyrics servers · click 󰜉 to retry"));
+        if (data.error == "ssl" || data.error == "network") {
+            set_lyrics_message(t("Sin conexión", "No connection"));
         } else {
-            set_lyrics_message(t("Sin letras encontradas para esta pista", "No lyrics found for this track"));
+            set_lyrics_message(t("Sin letras disponibles", "No lyrics available"));
         }
     }
 
@@ -2933,21 +3966,30 @@ private:
         std::error_code ec;
         if (!path.empty() && fs::is_regular_file(path, ec)) {
             GdkPixbuf* pix = gdk_pixbuf_new_from_file_at_scale(path.c_str(), 84, 84, TRUE, nullptr);
+            GdkPixbuf* fs_pix = gdk_pixbuf_new_from_file_at_scale(path.c_str(), 520, 520, TRUE, nullptr);
             if (pix) {
                 start_art_crossfade(pix);
+                start_fs_art_crossfade(fs_pix ? fs_pix : pix);
                 spotify_palette_ = extract_art_palette(pix, palette_);
                 g_object_unref(pix);
+                if (fs_pix) g_object_unref(fs_pix);
                 apply_css();
                 update_outer_theme_class();
                 gtk_widget_queue_draw(rail_canvas_);
+                if (fs_bg_canvas_) gtk_widget_queue_draw(fs_bg_canvas_);
+                if (fs_eq_canvas_) gtk_widget_queue_draw(fs_eq_canvas_);
                 return;
             }
+            if (fs_pix) g_object_unref(fs_pix);
         }
         start_art_crossfade(nullptr);
+        start_fs_art_crossfade(nullptr);
         spotify_palette_.reset();
         apply_css();
         update_outer_theme_class();
         gtk_widget_queue_draw(rail_canvas_);
+        if (fs_bg_canvas_) gtk_widget_queue_draw(fs_bg_canvas_);
+        if (fs_eq_canvas_) gtk_widget_queue_draw(fs_eq_canvas_);
     }
 
     void load_track_assets_async(std::string track_key, std::string artist, std::string title,
@@ -3445,7 +4487,7 @@ private:
             bool ls = localsend_is_running();
             main_idle([this, st = std::move(st), ls]() { apply_polled_data(st, ls); });
 
-            int wait_ms = expanded_.load(std::memory_order_relaxed) ? 700 : 1500;
+            int wait_ms = (expanded_.load(std::memory_order_relaxed) || fullscreen_.load(std::memory_order_relaxed)) ? 700 : 1500;
             int elapsed = 0;
             while (!stop_flag_.load(std::memory_order_relaxed) && elapsed < wait_ms) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -3501,7 +4543,7 @@ private:
     }
 
     void on_hypr_window_opened(const std::string& event_line) {
-        if (!expanded_ || !cfg_.auto_hide_on_app || pinned_ || modal_open_) return;
+        if (fullscreen_ || !expanded_ || !cfg_.auto_hide_on_app || pinned_ || modal_open_) return;
         std::string low = event_line;
         std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         if (low.find("localsend") != std::string::npos && current_tab() == "localsend") return;
@@ -3519,6 +4561,16 @@ private:
         std::transform(pl_up.begin(), pl_up.end(), pl_up.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
         gtk_label_set_text(GTK_LABEL(lbl_player_), pl_up.c_str());
         gtk_button_set_label(GTK_BUTTON(btn_play_), st.status == "Playing" ? "󰏤" : "󰐊");
+
+        if (fs_lbl_title_ && fs_lbl_artist_) {
+            std::string fs_t = st.active ? st.title : t("Sin reproducción", "Nothing playing");
+            std::string fs_sub = st.active
+                ? (st.artist + (st.album.empty() ? "" : ("  —  " + st.album)))
+                : t("Reproduce una canción en Spotify", "Play a track in Spotify");
+            gtk_label_set_text(GTK_LABEL(fs_lbl_title_), fs_t.c_str());
+            gtk_label_set_text(GTK_LABEL(fs_lbl_artist_), fs_sub.c_str());
+            gtk_button_set_label(GTK_BUTTON(fs_btn_play_), st.status == "Playing" ? "󰏤" : "󰐊");
+        }
         ensure_eq_loop();
 
         std::string track_key = st.active ? (st.artist + "|" + st.title) : "";
@@ -3527,23 +4579,28 @@ private:
             current_art_url_ = st.art_url;
             synced_lines_.clear();
             manual_scroll_until_ = 0.0;
+            fs_manual_offset_ = 0.0;
+            fs_manual_until_ = 0.0;
             if (!st.active) {
                 start_art_crossfade(nullptr);
+                start_fs_art_crossfade(nullptr);
                 spotify_palette_.reset();
                 apply_css();
                 update_outer_theme_class();
+                if (fs_bg_canvas_) gtk_widget_queue_draw(fs_bg_canvas_);
                 gtk_label_set_text(GTK_LABEL(lbl_lyrics_tag_), t("󰄬  Letras", "󰄬  Lyrics").c_str());
-                set_lyrics_message(t("Abre Spotify para ver carátula y letras sincronizadas",
-                                     "Open Spotify for cover art & synced lyrics"));
+                set_lyrics_message(t("Sin reproducción", "Nothing playing"));
             } else {
                 if (st.art_url.empty()) {
                     start_art_crossfade(nullptr);
+                    start_fs_art_crossfade(nullptr);
                     spotify_palette_.reset();
                     apply_css();
                     update_outer_theme_class();
+                    if (fs_bg_canvas_) gtk_widget_queue_draw(fs_bg_canvas_);
                 }
-                gtk_label_set_text(GTK_LABEL(lbl_lyrics_tag_), t("󰄬  Buscando letras...", "󰄬  Fetching lyrics...").c_str());
-                set_lyrics_message(t("Buscando letras sincronizadas...", "Fetching synced lyrics..."));
+                gtk_label_set_text(GTK_LABEL(lbl_lyrics_tag_), t("󰄬  Letras", "󰄬  Lyrics").c_str());
+                set_lyrics_message(t("Cargando...", "Loading..."));
                 load_track_assets_async(track_key, st.artist, st.title, st.album, st.length, st.art_url);
             }
         }
@@ -3569,11 +4626,21 @@ private:
         double pos = current_playback_pos();
         double length = media_.length;
         if (media_.active && std::isfinite(length) && length > 0.5) {
-            gtk_label_set_text(GTK_LABEL(lbl_pos_), format_mmss(pos).c_str());
-            gtk_label_set_text(GTK_LABEL(lbl_len_), format_mmss(length).c_str());
+            std::string pos_s = format_mmss(pos);
+            std::string len_s = format_mmss(length);
+            gtk_label_set_text(GTK_LABEL(lbl_pos_), pos_s.c_str());
+            gtk_label_set_text(GTK_LABEL(lbl_len_), len_s.c_str());
             if (!seeking_) {
                 gtk_range_set_range(GTK_RANGE(scale_pos_), 0.0, length);
                 gtk_range_set_value(GTK_RANGE(scale_pos_), std::clamp(pos, 0.0, length));
+            }
+            if (fs_lbl_pos_ && fs_lbl_len_ && fs_scale_pos_) {
+                gtk_label_set_text(GTK_LABEL(fs_lbl_pos_), pos_s.c_str());
+                gtk_label_set_text(GTK_LABEL(fs_lbl_len_), len_s.c_str());
+                if (!fs_seeking_) {
+                    gtk_range_set_range(GTK_RANGE(fs_scale_pos_), 0.0, length);
+                    gtk_range_set_value(GTK_RANGE(fs_scale_pos_), std::clamp(pos, 0.0, length));
+                }
             }
         } else {
             gtk_label_set_text(GTK_LABEL(lbl_pos_), "00:00");
@@ -3582,9 +4649,20 @@ private:
                 gtk_range_set_range(GTK_RANGE(scale_pos_), 0.0, 100.0);
                 gtk_range_set_value(GTK_RANGE(scale_pos_), 0.0);
             }
+            if (fs_lbl_pos_ && fs_lbl_len_ && fs_scale_pos_) {
+                gtk_label_set_text(GTK_LABEL(fs_lbl_pos_), "00:00");
+                gtk_label_set_text(GTK_LABEL(fs_lbl_len_), "00:00");
+                if (!fs_seeking_) {
+                    gtk_range_set_range(GTK_RANGE(fs_scale_pos_), 0.0, 100.0);
+                    gtk_range_set_value(GTK_RANGE(fs_scale_pos_), 0.0);
+                }
+            }
         }
-        if (media_.active && expanded_ && current_tab() == "spotify") {
+        if (media_.active && ((expanded_ && current_tab() == "spotify") || fullscreen_)) {
             sync_lyric_highlight(pos);
+        }
+        if (fullscreen_ && fs_lbl_clock_) {
+            gtk_label_set_text(GTK_LABEL(fs_lbl_clock_), local_clock_hhmm().c_str());
         }
 
         // Live Pomodoro
@@ -3603,6 +4681,10 @@ private:
             gtk_label_set_text(GTK_LABEL(lbl_pomo_phase_), ("󰔟 " + ph_txt + " #" + std::to_string(pomo.sessions)).c_str());
             gtk_button_set_label(GTK_BUTTON(btn_pomo_toggle_), t("󰏤 Pausar", "󰏤 Pause").c_str());
             gtk_label_set_text(GTK_LABEL(lbl_hdr_pomo_), ("󰔟 " + clock_txt).c_str());
+            if (fs_lbl_pomo_) {
+                gtk_label_set_text(GTK_LABEL(fs_lbl_pomo_), ("󰔟 " + clock_txt).c_str());
+                gtk_widget_set_visible(fs_lbl_pomo_, TRUE);
+            }
             new_frac = std::clamp(1.0 - rem / pomo_total, 0.0, 1.0);
         } else if (pomo.status == "paused") {
             clock_txt = format_mmss(pomo.remaining);
@@ -3610,6 +4692,10 @@ private:
                 ("󰏤 " + ph_txt + " (" + t("Pausa", "Paused") + ") #" + std::to_string(pomo.sessions)).c_str());
             gtk_button_set_label(GTK_BUTTON(btn_pomo_toggle_), t("󰐊 Reanudar", "󰐊 Resume").c_str());
             gtk_label_set_text(GTK_LABEL(lbl_hdr_pomo_), ("󰏤 " + clock_txt).c_str());
+            if (fs_lbl_pomo_) {
+                gtk_label_set_text(GTK_LABEL(fs_lbl_pomo_), ("󰏤 " + clock_txt).c_str());
+                gtk_widget_set_visible(fs_lbl_pomo_, TRUE);
+            }
             new_frac = std::clamp(1.0 - pomo.remaining / pomo_total, 0.0, 1.0);
         } else {
             char buf[16];
@@ -3619,6 +4705,7 @@ private:
                 ("󰔟 Pomodoro (" + t("Inactivo", "Idle") + ") #" + std::to_string(pomo.sessions)).c_str());
             gtk_button_set_label(GTK_BUTTON(btn_pomo_toggle_), t("󰐊 Iniciar", "󰐊 Start").c_str());
             gtk_label_set_text(GTK_LABEL(lbl_hdr_pomo_), "");
+            if (fs_lbl_pomo_) gtk_widget_set_visible(fs_lbl_pomo_, FALSE);
             new_frac = 0.0;
         }
 
@@ -3670,13 +4757,13 @@ private:
     }
 };
 
-int run_gui(int argc, char** argv, bool start_expanded, const std::string& tab_override) {
+int run_gui(int argc, char** argv, bool start_expanded, const std::string& tab_override, bool start_fullscreen = false) {
     ::setenv("GDK_BACKEND", "wayland", 1);
     gtk_init(&argc, &argv);
 
     hypr::write_file_atomic(pid_file_path(), std::to_string(::getpid()));
 
-    IslandApp app(start_expanded, tab_override);
+    IslandApp app(start_expanded, tab_override, start_fullscreen);
 
     g_unix_signal_add(SIGUSR1, +[](gpointer d) -> gboolean {
         static_cast<IslandApp*>(d)->handle_toggle_signal();
@@ -3710,6 +4797,7 @@ int main(int argc, char** argv) {
     bool flag_autostart = false;
     bool flag_start_collapsed = false;
     bool flag_toggle = false;
+    bool flag_fullscreen = false;
     std::string tab_override;
 
     for (int i = 1; i < argc; ++i) {
@@ -3720,6 +4808,7 @@ int main(int argc, char** argv) {
         else if (arg == "--autostart") flag_autostart = true;
         else if (arg == "--start-collapsed") flag_start_collapsed = true;
         else if (arg == "--toggle") flag_toggle = true;
+        else if (arg == "--fullscreen" || arg == "-f") flag_fullscreen = true;
         else if (arg == "--tab" && i + 1 < argc) tab_override = argv[++i];
     }
 
@@ -3770,6 +4859,18 @@ int main(int argc, char** argv) {
             return 0;
         }
         int rc = run_gui(argc, argv, false, "");
+        curl_global_cleanup();
+        return rc;
+    }
+
+    if (flag_fullscreen) {
+        if (running_pid) {
+            hypr::write_file_atomic(cmd_file_path(), "fullscreen");
+            ::kill(*running_pid, SIGUSR1);
+            curl_global_cleanup();
+            return 0;
+        }
+        int rc = run_gui(argc, argv, false, "spotify", true);
         curl_global_cleanup();
         return rc;
     }

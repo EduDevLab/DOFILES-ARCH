@@ -35,6 +35,7 @@ Options:
   --random        Pick a random wallpaper from $WALLPAPER_DIR
   --select        Open interactive fuzzel menu to choose a wallpaper (default if no args)
   --auto          Regenerate dynamic theme automatically from the current wallpaper
+  --slate         Apply the signature Matte Grey-Blue Slate palette
   --picker        Pick a color from screen with hyprpicker and apply theme
   --palette       Choose a color with GUI color wheel (zenity) and apply theme
   --color <HEX>   Apply a specific hex color to the dynamic theme
@@ -273,10 +274,19 @@ apply_zenity_palette_theme() {
 }
 
 select_theme_mode_menu() {
-    local choices="󰸉 1. Tema Automático (Desde Wallpaper)\n󰏘 2. Color Picker (Gotero - Clic en pantalla)\n󰈊 3. Paleta de Colores (Rueda interactiva)"
+    local choices="󰏘 1. Tema Gris-Azul (Graphite Fjord Slate)\n󰸉 2. Tema Automático (Desde Wallpaper)\n󰈊 3. Color Picker (Gotero - Clic en pantalla)\n󰸌 4. Paleta de Colores (Rueda interactiva)"
     local selected
-    selected=$(printf "%b" "$choices" | fuzzel --dmenu --prompt="󰏘 Modo de Tema: " --lines=4 --width=45) || exit 0
+    selected=$(printf "%b" "$choices" | fuzzel --dmenu --prompt="󰏘 Modo de Tema: " --lines=5 --width=46) || exit 0
     case "$selected" in
+        *"Gris-Azul"*|*"Slate"*)
+            echo "slate" > "$COLOR_CACHE_FILE"
+            ensure_native_bins
+            "$PALETTE_GEN" --slate
+            reload_apps
+            if command -v notify-send >/dev/null 2>&1; then
+                notify-send -u low "Tema Aplicado" "Paleta Graphite Fjord (Gris-Azul) activada" 2>/dev/null || true
+            fi
+            ;;
         *"Automático"*)
             apply_auto_theme
             ;;
@@ -318,6 +328,16 @@ main() {
                 ;;
             --auto)
                 apply_auto_theme
+                exit 0
+                ;;
+            --slate)
+                echo "slate" > "$COLOR_CACHE_FILE"
+                ensure_native_bins
+                "$PALETTE_GEN" --slate
+                reload_apps
+                if command -v notify-send >/dev/null 2>&1; then
+                    notify-send -u low "Tema Aplicado" "Paleta Graphite Fjord (Gris-Azul) activada" 2>/dev/null || true
+                fi
                 exit 0
                 ;;
             --picker)

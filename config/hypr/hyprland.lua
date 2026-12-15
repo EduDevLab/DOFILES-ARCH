@@ -11,13 +11,13 @@ package.loaded["colors"] = nil
 local ok, colors = pcall(require, "colors")
 if not ok or type(colors) ~= "table" then
     colors = {
-        primary         = "19FF76",
-        secondary       = "139960",
-        active_border_1 = "rgba(19FF76ee)",
-        active_border_2 = "rgba(139960ee)",
-        inactive_border = "rgba(0F2819aa)",
-        shadow_active   = "rgba(19ff7633)",
-        shadow_inactive = "rgba(00000066)",
+        primary         = "7392B2",
+        secondary       = "56697E",
+        active_border_1 = "rgba(64788Fee)",
+        active_border_2 = "rgba(464F5Eee)",
+        inactive_border = "rgba(323742cc)",
+        shadow_active   = "rgba(11141a66)",
+        shadow_inactive = "rgba(0e111677)",
     }
 end
 
@@ -150,9 +150,9 @@ hl.config({
 
         shadow = {
             enabled        = settings.shadow_enabled,
-            range          = 15,
+            range          = 12,
             render_power   = 3,
-            color          = colors.shadow_active,
+            color          = colors.shadow_inactive,
             color_inactive = colors.shadow_inactive,
         },
     },
@@ -199,8 +199,8 @@ hl.animation({ leaf = "layersIn",    enabled = true, speed = 4,   bezier = "ease
 hl.animation({ leaf = "layersOut",   enabled = true, speed = 3,   bezier = "linear",         style = "fade" })
 hl.animation({ leaf = "workspaces",       enabled = true, speed = 4,   bezier = "easeOutQuint",   style = "slide" })
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4,   bezier = "easeOutQuint",   style = "slidefadevert -10%" })
-hl.animation({ leaf = "border",      enabled = true, speed = 6,   bezier = "default" })
-hl.animation({ leaf = "borderangle", enabled = true, speed = 25,  bezier = "linear",         style = "loop" })
+hl.animation({ leaf = "border",      enabled = true, speed = 2,   bezier = "linear" })
+hl.animation({ leaf = "borderangle", enabled = false })
 
 -- ==============================================================================
 -- WINDOW RULES (Reglas de Ventanas y Flotantes)
@@ -257,10 +257,15 @@ hl.window_rule({
 
 -- Espacio Especial Dedicado para Spotify (special:spotify · SUPER + M)
 hl.workspace_rule({
-    workspace        = "special:spotify",
-    on_created_empty = musicPlayer,
-    gaps_out         = 36,
+    workspace = "special:spotify",
+    gaps_out  = 36,
 })
+
+hl.on("workspace.created", function(ws)
+    if ws.name == "special:spotify" and ws.is_empty then
+        hl.exec_cmd(musicPlayer)
+    end
+end)
 
 hl.window_rule({
     name      = "spotify-special",

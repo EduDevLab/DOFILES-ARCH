@@ -22,7 +22,7 @@ constexpr const char* CLEAR    = "\x1b[2J\x1b[H";
 constexpr const char* RESET    = "\x1b[0m";
 constexpr const char* BOLD     = "\x1b[1m";
 constexpr const char* REV      = "\x1b[7m";
-constexpr const char* ACCENT   = "\x1b[92m";
+constexpr const char* ACCENT   = "\x1b[94m";
 constexpr const char* TEAL     = "\x1b[96m";
 constexpr const char* WARN     = "\x1b[93m";
 constexpr const char* ERR      = "\x1b[91m";
@@ -375,6 +375,7 @@ public:
         if (cat == 1) {
             return {
                 {t("Expandir / Ocultar Isla", "Expand / Collapse Island"), "action", "", "island_media", t("Alterna la isla en vivo (SUPER + TAB)", "Toggle interactive island live (SUPER + TAB)"), "", 0, 0, 0, {}},
+                {t("Modo Pantalla Completa", "Fullscreen Song Mode"), "action", "", "island_fullscreen", t("Canción a la izquierda y letras animadas a la derecha (island --fullscreen)", "Song on left & animated lyrics on right (island --fullscreen)"), "", 0, 0, 0, {}},
                 {t("Iniciar en modo Hover", "Start in Hover mode"), "action", "", "island_start_collapsed", t("Deja la barra de hover lista arriba sin desplegar", "Keep collapsed hover trigger ready at top center"), "", 0, 0, 0, {}},
                 {t("Detener Isla (0 MB RAM)", "Stop Island (0 MB RAM)"), "action", "", "island_stop", t("Cierra completamente el proceso de la isla", "Terminate the island process completely"), "", 0, 0, 0, {}},
                 {t("Iniciar con Hyprland", "Autostart with Hyprland"), "isl_bool", "autostart", "", t("Arranca la isla en modo hover al iniciar sesión", "Launch island in hover mode on login"), "", 0, 0, 0, {}},
@@ -395,6 +396,7 @@ public:
         }
         if (cat == 2) {
             return {
+                {t("Tema Gris-Azul (Graphite Fjord)", "Grey-Blue Slate (Graphite Fjord)"), "action", "", "theme_slate", t("Aplica la paleta mate gris-azul con acentos minerales suaves", "Apply matte grey-blue slate palette with chalky mineral accents"), "", 0, 0, 0, {}},
                 {t("Elegir wallpaper y tema", "Choose wallpaper & theme"), "action", "", "theme_select", t("Selector de wallpapers estáticos y video en Fuzzel", "Pick static or video wallpaper in Fuzzel"), "", 0, 0, 0, {}},
                 {t("Wallpaper aleatorio", "Random wallpaper"), "action", "", "theme_random", t("Aplica un fondo al azar y actualiza toda la paleta", "Apply a random wallpaper & refresh all themes"), "", 0, 0, 0, {}},
                 {t("Color picker en pantalla", "Screen color picker"), "action", "", "theme_picker", t("Gotero: haz clic en cualquier píxel para teñir el tema", "Eyedropper: click any pixel on screen to theme system"), "", 0, 0, 0, {}},
@@ -431,6 +433,7 @@ public:
         if (cat == 5) {
             return {
                 {t("Isla Interactiva (Spotify)", "Interactive Island (Spotify)"), "action", "", "island_media", t("Mostrar / ocultar isla de Spotify y letras (SUPER + TAB)", "Toggle Spotify & lyrics island (SUPER + TAB)"), "", 0, 0, 0, {}},
+                {t("Isla: Modo Pantalla Completa", "Island: Fullscreen Song Mode"), "action", "", "island_fullscreen", t("Canción a la izquierda y letras animadas a la derecha", "Song on left & animated lyrics on right"), "", 0, 0, 0, {}},
                 {t("Isla: Temporizador Pomodoro", "Island: Pomodoro Timer"), "action", "", "island_pomo", t("Abre la isla directo en Pomodoro (SUPER + SHIFT + P)", "Open island directly on Pomodoro tab (SUPER + SHIFT + P)"), "", 0, 0, 0, {}},
                 {t("Isla: Capa LocalSend", "Island: LocalSend Layer"), "action", "", "island_localsend", t("Abre la isla en LocalSend (SUPER + SHIFT + TAB)", "Open island on LocalSend overlay (SUPER + SHIFT + TAB)"), "", 0, 0, 0, {}},
                 {t("Iniciar / Pausar Pomodoro", "Start / Pause Pomodoro"), "action", "", "pomo_toggle", t("Control rápido del temporizador (SUPER + ALT + P)", "Quick toggle Pomodoro countdown (SUPER + ALT + P)"), "", 0, 0, 0, {}},
@@ -666,6 +669,9 @@ public:
         } else if (act == "mon_fuzzel") {
             spawn_detached({script_bin(scripts, "hypr-displays")});
             status_ = t("Selector de monitores abierto en Fuzzel", "Monitor picker opened in Fuzzel");
+        } else if (act == "theme_slate") {
+            spawn_detached({(scripts / "theme-switch.sh").string(), "--slate"});
+            status_ = t("Paleta Gris-Azul (Graphite Fjord) aplicada", "Grey-Blue Slate (Graphite Fjord) palette applied");
         } else if (act == "theme_select") {
             spawn_detached({(scripts / "theme-switch.sh").string(), "--select"});
             status_ = t("Selector de wallpaper abierto en Fuzzel", "Wallpaper picker opened in Fuzzel");
@@ -699,6 +705,9 @@ public:
         } else if (act == "island_media") {
             spawn_detached({script_bin(scripts, "island"), "--toggle"});
             status_ = t("Isla Interactiva alternada", "Interactive Island toggled");
+        } else if (act == "island_fullscreen") {
+            spawn_detached({script_bin(scripts, "island"), "--fullscreen"});
+            status_ = t("Modo pantalla completa de canción alternado", "Fullscreen song mode toggled");
         } else if (act == "island_pomo") {
             spawn_detached({script_bin(scripts, "island"), "--toggle", "--tab", "pomodoro"});
             status_ = t("Isla abierta en Pomodoro", "Island toggled on Pomodoro tab");

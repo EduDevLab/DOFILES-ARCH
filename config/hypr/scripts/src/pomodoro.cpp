@@ -104,7 +104,7 @@ std::string get_theme_primary_hex() {
         std::smatch m;
         if (std::regex_search(txt, m, re)) return m[1].str();
     }
-    return "19FF76";
+    return "7392B2";
 }
 
 void notify(const std::string& title, const std::string& body, const std::string& urgency = "normal", bool play_sound = false) {
