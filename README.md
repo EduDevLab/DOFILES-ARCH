@@ -32,7 +32,7 @@ dotfiles/
 ├── zsh/
 │   └── .zshrc                 # Zsh configuration
 └── config/
-    ├── hypr/                  # hyprland.lua, colors.lua, scripts/ (Makefile, wal-video.c in C, src/*.cpp in C++20: island, palette_gen, pomodoro, keybinds, hypr-displays, dotfiles-settings)
+    ├── hypr/                  # hyprland.lua, colors.lua, scripts/ (Makefile, wal-video.cpp & src/*.cpp in C++20: wal-video, island, palette_gen, pomodoro, keybinds, hypr-displays, dotfiles-settings)
     ├── waybar/                # config.jsonc, style.css, colors.css
     ├── kitty/                 # kitty.conf, current-theme.conf
     ├── yazi/                  # yazi.toml, keymap.toml, theme.toml

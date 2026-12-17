@@ -47,7 +47,12 @@ EOF
 find_wallpapers() {
     find "$WALLPAPER_DIR" -maxdepth 2 -type f \( \
         -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \
-        -o -iname "*.gif" -o -iname "*.mp4" -o -iname "*.webm" -o -iname "*.mkv" \
+        -o -iname "*.gif" -o -iname "*.apng" -o -iname "*.avif" -o -iname "*.jxl" \
+        -o -iname "*.svg" -o -iname "*.bmp" -o -iname "*.mp4" -o -iname "*.webm" \
+        -o -iname "*.mkv" -o -iname "*.mov" -o -iname "*.avi" -o -iname "*.m4v" \
+        -o -iname "*.flv" -o -iname "*.wmv" -o -iname "*.ts" -o -iname "*.mp3" \
+        -o -iname "*.flac" -o -iname "*.wav" -o -iname "*.ogg" -o -iname "*.opus" \
+        -o -iname "*.m4a" -o -iname "*.aac" \
     \) | sort
 }
 
@@ -83,12 +88,8 @@ stop_video_daemons() {
 
 start_video_wallpaper() {
     local wp="$1"
-    if command -v mpvpaper >/dev/null 2>&1; then
-        mpvpaper -f -o "no-audio loop hwdec=auto panscan=1.0" '*' "$wp" >/dev/null 2>&1 || true
-        return 0
-    fi
 
-    # Build native wal-video C layer-shell daemon on the fly if not yet compiled
+    # Build native wal-video C++20 layer-shell daemon on the fly if not yet compiled
     if [ ! -x "$SCRIPTS_DIR/wal-video" ] && [ -f "$SCRIPTS_DIR/Makefile" ]; then
         make -C "$SCRIPTS_DIR" wal-video >/dev/null 2>&1 || true
     fi
@@ -96,6 +97,11 @@ start_video_wallpaper() {
     if [ -x "$SCRIPTS_DIR/wal-video" ]; then
         nohup "$SCRIPTS_DIR/wal-video" "$wp" >/dev/null 2>&1 &
         disown
+        return 0
+    fi
+
+    if command -v mpvpaper >/dev/null 2>&1; then
+        mpvpaper -f -o "no-audio loop hwdec=auto panscan=1.0" '*' "$wp" >/dev/null 2>&1 || true
         return 0
     fi
 
@@ -108,8 +114,8 @@ apply_wallpaper() {
     ext="${ext,,}"
 
     case "$ext" in
-        mp4|webm|mkv|avi|mov)
-            # Video wallpaper -> use mpvpaper or native wal-video layer-shell daemon
+        mp4|webm|mkv|avi|mov|flv|wmv|m4v|ts|ogv|3gp|webp|apng|avif|jxl|mp3|flac|wav|ogg|opus|m4a|aac|wma)
+            # Video, animated/static WebP/AVIF/APNG/JXL, or Audio visualizer -> native wal-video daemon
             pkill -x swaybg >/dev/null 2>&1 || true
             pkill -x swww-daemon >/dev/null 2>&1 || true
             stop_video_daemons
@@ -121,7 +127,7 @@ apply_wallpaper() {
             fi
             ;;
         gif)
-            # Animated GIF -> prefer swww, then mpvpaper / wal-video, then swaybg
+            # Animated GIF -> prefer swww if installed, otherwise native wal-video, then swaybg
             pkill -x swaybg >/dev/null 2>&1 || true
             stop_video_daemons
             if command -v swww >/dev/null 2>&1; then
@@ -142,7 +148,7 @@ apply_wallpaper() {
             fi
             ;;
         *)
-            # Static image (.png, .jpg, .jpeg, .webp) -> kill video daemons to save 100% video RAM
+            # Static image (.png, .jpg, .jpeg, .bmp, .svg) -> kill video daemons to save RAM
             stop_video_daemons
             if command -v swww >/dev/null 2>&1; then
                 pkill -x swaybg >/dev/null 2>&1 || true
@@ -159,6 +165,8 @@ apply_wallpaper() {
                 pkill -x swaybg >/dev/null 2>&1 || true
                 nohup swaybg -i "$wp" -m fill >/dev/null 2>&1 &
                 disown
+            else
+                start_video_wallpaper "$wp" || true
             fi
             ;;
     esac

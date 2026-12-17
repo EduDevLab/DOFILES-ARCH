@@ -60,6 +60,7 @@ struct IslandSettings {
     bool auto_hide_leave = true;
     bool auto_hide_on_app = true;
     std::string collapsed_style = "bar";
+    std::string monitor = "auto";
     int width = 500;
     int lyrics_height = 96;
     bool show_lyrics = true;
@@ -98,6 +99,8 @@ IslandSettings load_island_settings() {
             cfg.auto_hide_leave = j.value("auto_hide_leave", cfg.auto_hide_leave);
             cfg.auto_hide_on_app = j.value("auto_hide_on_app", cfg.auto_hide_on_app);
             cfg.collapsed_style = j.value("collapsed_style", cfg.collapsed_style);
+            cfg.monitor = trim(j.value("monitor", cfg.monitor));
+            if (cfg.monitor.empty()) cfg.monitor = "auto";
             cfg.width = j.value("width", cfg.width);
             cfg.lyrics_height = j.value("lyrics_height", cfg.lyrics_height);
             cfg.show_lyrics = j.value("show_lyrics", cfg.show_lyrics);
@@ -117,6 +120,7 @@ void save_island_settings(const IslandSettings& cfg) {
         {"auto_hide_leave", cfg.auto_hide_leave},
         {"auto_hide_on_app", cfg.auto_hide_on_app},
         {"collapsed_style", cfg.collapsed_style},
+        {"monitor", cfg.monitor.empty() ? std::string("auto") : cfg.monitor},
         {"width", cfg.width},
         {"lyrics_height", cfg.lyrics_height},
         {"show_lyrics", cfg.show_lyrics},
@@ -373,9 +377,22 @@ public:
             };
         }
         if (cat == 1) {
+            std::vector<std::string> mon_choices = {"auto"};
+            for (const auto& m : mons_) {
+                if (!m.disabled && !m.name.empty() &&
+                    std::find(mon_choices.begin(), mon_choices.end(), m.name) == mon_choices.end()) {
+                    mon_choices.push_back(m.name);
+                }
+            }
+            if (!isl_.monitor.empty() &&
+                std::find(mon_choices.begin(), mon_choices.end(), isl_.monitor) == mon_choices.end()) {
+                mon_choices.push_back(isl_.monitor);
+            }
             return {
                 {t("Expandir / Ocultar Isla", "Expand / Collapse Island"), "action", "", "island_media", t("Alterna la isla en vivo (SUPER + TAB)", "Toggle interactive island live (SUPER + TAB)"), "", 0, 0, 0, {}},
                 {t("Modo Pantalla Completa", "Fullscreen Song Mode"), "action", "", "island_fullscreen", t("Canción a la izquierda y letras animadas a la derecha (island --fullscreen)", "Song on left & animated lyrics on right (island --fullscreen)"), "", 0, 0, 0, {}},
+                {t("Mover Isla al otro monitor", "Move Island to next monitor"), "action", "", "island_next_mon", t("Cambia la isla de pantalla al instante (tecla M o botón 󰍹)", "Move island to the next screen live (key M or 󰍹 button)"), "", 0, 0, 0, {}},
+                {t("Monitor de la Isla", "Island monitor"), "isl_choice", "monitor", "", t("auto = monitor enfocado · o fija un monitor (ej. eDP-1, HDMI-A-1)", "auto = focused monitor · or pin a specific output"), "", 0, 0, 0, mon_choices},
                 {t("Iniciar en modo Hover", "Start in Hover mode"), "action", "", "island_start_collapsed", t("Deja la barra de hover lista arriba sin desplegar", "Keep collapsed hover trigger ready at top center"), "", 0, 0, 0, {}},
                 {t("Detener Isla (0 MB RAM)", "Stop Island (0 MB RAM)"), "action", "", "island_stop", t("Cierra completamente el proceso de la isla", "Terminate the island process completely"), "", 0, 0, 0, {}},
                 {t("Iniciar con Hyprland", "Autostart with Hyprland"), "isl_bool", "autostart", "", t("Arranca la isla en modo hover al iniciar sesión", "Launch island in hover mode on login"), "", 0, 0, 0, {}},
@@ -434,6 +451,7 @@ public:
             return {
                 {t("Isla Interactiva (Spotify)", "Interactive Island (Spotify)"), "action", "", "island_media", t("Mostrar / ocultar isla de Spotify y letras (SUPER + TAB)", "Toggle Spotify & lyrics island (SUPER + TAB)"), "", 0, 0, 0, {}},
                 {t("Isla: Modo Pantalla Completa", "Island: Fullscreen Song Mode"), "action", "", "island_fullscreen", t("Canción a la izquierda y letras animadas a la derecha", "Song on left & animated lyrics on right"), "", 0, 0, 0, {}},
+                {t("Isla: Mover al otro monitor", "Island: Move to next monitor"), "action", "", "island_next_mon", t("Mueve la isla entre tus monitores conectados", "Move the island across connected monitors"), "", 0, 0, 0, {}},
                 {t("Isla: Temporizador Pomodoro", "Island: Pomodoro Timer"), "action", "", "island_pomo", t("Abre la isla directo en Pomodoro (SUPER + SHIFT + P)", "Open island directly on Pomodoro tab (SUPER + SHIFT + P)"), "", 0, 0, 0, {}},
                 {t("Isla: Capa LocalSend", "Island: LocalSend Layer"), "action", "", "island_localsend", t("Abre la isla en LocalSend (SUPER + SHIFT + TAB)", "Open island on LocalSend overlay (SUPER + SHIFT + TAB)"), "", 0, 0, 0, {}},
                 {t("Iniciar / Pausar Pomodoro", "Start / Pause Pomodoro"), "action", "", "pomo_toggle", t("Control rápido del temporizador (SUPER + ALT + P)", "Quick toggle Pomodoro countdown (SUPER + ALT + P)"), "", 0, 0, 0, {}},
@@ -492,6 +510,7 @@ public:
     }
     std::string& isl_str_ref(const std::string& k) {
         if (k == "collapsed_style") return isl_.collapsed_style;
+        if (k == "monitor") return isl_.monitor;
         return isl_.default_tab;
     }
 
@@ -708,6 +727,9 @@ public:
         } else if (act == "island_fullscreen") {
             spawn_detached({script_bin(scripts, "island"), "--fullscreen"});
             status_ = t("Modo pantalla completa de canción alternado", "Fullscreen song mode toggled");
+        } else if (act == "island_next_mon") {
+            spawn_detached({script_bin(scripts, "island"), "--next-monitor"});
+            status_ = t("Isla movida al siguiente monitor", "Island moved to next monitor");
         } else if (act == "island_pomo") {
             spawn_detached({script_bin(scripts, "island"), "--toggle", "--tab", "pomodoro"});
             status_ = t("Isla abierta en Pomodoro", "Island toggled on Pomodoro tab");

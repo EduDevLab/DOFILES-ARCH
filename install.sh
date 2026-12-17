@@ -300,12 +300,12 @@ deploy_configs() {
         deploy_item "$REPO_DIR/zsh/.zshrc" "$HOME/.zshrc"
     fi
 
-    # Ensure scripts are executable and compile native C (wal-video) + C++20 desktop binaries
+    # Ensure scripts are executable and compile native C++20 desktop binaries
     chmod +x "$CONFIG_DEST/hypr/scripts/"*.sh 2>/dev/null || true
     if [ -f "$CONFIG_DEST/hypr/scripts/Makefile" ] && command -v make >/dev/null 2>&1; then
-        info "Compiling native C (wal-video) and C++20 (island, settings, palette, pomodoro, displays, keybinds) binaries..."
+        info "Compiling native C++20 (wal-video, island, settings, palette, pomodoro, displays, keybinds) binaries..."
         make -C "$CONFIG_DEST/hypr/scripts" -j"$(nproc)"
-        ok "Compiled all native C / C++20 desktop binaries."
+        ok "Compiled all native C++20 desktop binaries."
     fi
     chmod +x "$REPO_DIR/script.sh" 2>/dev/null || true
 }

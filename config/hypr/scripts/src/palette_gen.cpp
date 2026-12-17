@@ -100,19 +100,31 @@ std::string rgba_css(const std::string& hex_str, double alpha) {
 }
 
 std::string prepare_image_for_analysis(const std::string& image_path) {
-    static const std::set<std::string> anim = {".gif", ".mp4", ".webm", ".mkv", ".avi", ".mov"};
+    static const std::set<std::string> anim = {
+        ".gif", ".webp", ".apng", ".avif", ".jxl",
+        ".mp4", ".webm", ".mkv", ".avi", ".mov", ".flv", ".wmv", ".m4v", ".ts", ".ogv", ".3gp",
+        ".mp3", ".flac", ".wav", ".ogg", ".opus", ".m4a", ".aac", ".wma"
+    };
     std::string ext = to_lower_str(fs::path(image_path).extension().string());
     if (anim.find(ext) == anim.end()) return image_path;
 
     const std::string tmp_frame = "/tmp/hypr_dynamic_wal_frame.png";
+    std::error_code rm_ec;
+    fs::remove(tmp_frame, rm_ec);
     std::string ff = which_bin("ffmpeg");
     if (!ff.empty()) {
+        // First try without seek (handles cover art in mp3/flac/m4a and webp/gif cleanly), then 1s seek for video
         for (const char* seek : {"00:00:01", "00:00:00"}) {
-            auto r = run_cmd({ff, "-y", "-ss", seek, "-i", image_path, "-frames:v", "1", "-q:v", "2", tmp_frame}, "", false);
+            auto r = run_cmd({ff, "-y", "-ss", seek, "-i", image_path, "-an", "-frames:v", "1", tmp_frame}, "", false);
             std::error_code ec;
             if (r.code == 0 && fs::is_regular_file(tmp_frame, ec) && fs::file_size(tmp_frame, ec) > 0) {
                 return tmp_frame;
             }
+        }
+        auto r0 = run_cmd({ff, "-y", "-i", image_path, "-an", "-frames:v", "1", tmp_frame}, "", false);
+        std::error_code ec0;
+        if (r0.code == 0 && fs::is_regular_file(tmp_frame, ec0) && fs::file_size(tmp_frame, ec0) > 0) {
+            return tmp_frame;
         }
     }
     std::string mg = which_bin("magick");
