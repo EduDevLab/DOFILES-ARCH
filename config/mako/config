@@ -1,0 +1,26 @@
+# ==============================================================================
+# MAKO NOTIFICATIONS - SHARP MATTE SLATE (Auto-generated)
+# ==============================================================================
+
+font=JetBrainsMono Nerd Font 10.5
+width=340
+height=120
+margin=10
+padding=12,16
+border-size=1
+border-radius=0
+icons=1
+max-icon-size=32
+default-timeout=4500
+anchor=top-right
+max-visible=4
+layer=overlay
+
+background-color=#26332BF5
+text-color=#D5E0D9
+border-color=#599672
+progress-color=over #5FB58233
+
+[urgency=high]
+border-color=#B86E78
+default-timeout=0

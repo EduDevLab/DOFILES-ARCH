@@ -1,12 +1,12 @@
 -- ==============================================================================
--- HYPRLAND DYNAMIC COLORS (Auto-generated from Wallpaper - Hyprland 0.56+ Lua)
+-- HYPRLAND DYNAMIC COLORS (Auto-generated - Matte Slate Architecture)
 -- ==============================================================================
 return {
-    primary         = "19FF76",
-    secondary       = "139960",
-    active_border_1 = "rgba(19FF76ee)",
-    active_border_2 = "rgba(139960ee)",
-    inactive_border = "rgba(0F2819aa)",
-    shadow_active   = "rgba(19ff7633)",
-    shadow_inactive = "rgba(00000066)",
+    primary         = "5FB582",
+    secondary       = "4A7F63",
+    active_border_1 = "rgba(578E6Dee)",
+    active_border_2 = "rgba(465E50ee)",
+    inactive_border = "rgba(314238cc)",
+    shadow_active   = "rgba(11141a66)",
+    shadow_inactive = "rgba(0e111677)",
 }

@@ -22,8 +22,8 @@ else
     label="$layout"
 fi
 
-# Fetch current theme primary color or fallback to neon green
-color_hex="19FF76"
+# Fetch current theme primary color or fallback to slate grey-blue
+color_hex="7392B2"
 if [ -f "$HOME/.config/hypr/colors.lua" ]; then
     extracted=$(grep -oP 'primary\s*=\s*"\K[^"]+' "$HOME/.config/hypr/colors.lua" 2>/dev/null)
     [ -n "$extracted" ] && color_hex="$extracted"

@@ -11,10 +11,16 @@ WALLPAPER_DIR="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
 CACHE_FILE="$HOME/.cache/current_wallpaper"
 COLOR_CACHE_FILE="$HOME/.cache/current_theme_color"
 SCRIPTS_DIR="$HOME/.config/hypr/scripts"
-PALETTE_GEN="$SCRIPTS_DIR/palette_gen.py"
+PALETTE_GEN="$SCRIPTS_DIR/palette_gen"
 DEFAULT_WALLPAPER="$WALLPAPER_DIR/mi_wallpaper.png"
 
 mkdir -p "$WALLPAPER_DIR" "$HOME/.cache"
+
+ensure_native_bins() {
+    if [ ! -x "$PALETTE_GEN" ] && [ -f "$SCRIPTS_DIR/Makefile" ]; then
+        make -C "$SCRIPTS_DIR" -j"$(nproc)" >/dev/null 2>&1 || true
+    fi
+}
 
 usage() {
     cat <<EOF
@@ -29,6 +35,7 @@ Options:
   --random        Pick a random wallpaper from $WALLPAPER_DIR
   --select        Open interactive fuzzel menu to choose a wallpaper (default if no args)
   --auto          Regenerate dynamic theme automatically from the current wallpaper
+  --slate         Apply the signature Matte Grey-Blue Slate palette
   --picker        Pick a color from screen with hyprpicker and apply theme
   --palette       Choose a color with GUI color wheel (zenity) and apply theme
   --color <HEX>   Apply a specific hex color to the dynamic theme
@@ -40,7 +47,12 @@ EOF
 find_wallpapers() {
     find "$WALLPAPER_DIR" -maxdepth 2 -type f \( \
         -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \
-        -o -iname "*.gif" -o -iname "*.mp4" -o -iname "*.webm" -o -iname "*.mkv" \
+        -o -iname "*.gif" -o -iname "*.apng" -o -iname "*.avif" -o -iname "*.jxl" \
+        -o -iname "*.svg" -o -iname "*.bmp" -o -iname "*.mp4" -o -iname "*.webm" \
+        -o -iname "*.mkv" -o -iname "*.mov" -o -iname "*.avi" -o -iname "*.m4v" \
+        -o -iname "*.flv" -o -iname "*.wmv" -o -iname "*.ts" -o -iname "*.mp3" \
+        -o -iname "*.flac" -o -iname "*.wav" -o -iname "*.ogg" -o -iname "*.opus" \
+        -o -iname "*.m4a" -o -iname "*.aac" \
     \) | sort
 }
 
@@ -76,20 +88,20 @@ stop_video_daemons() {
 
 start_video_wallpaper() {
     local wp="$1"
-    if command -v mpvpaper >/dev/null 2>&1; then
-        mpvpaper -f -o "no-audio loop hwdec=auto panscan=1.0" '*' "$wp" >/dev/null 2>&1 || true
-        return 0
-    fi
 
-    # Build native wal-video layer-shell daemon on the fly if not yet compiled
-    if [ ! -x "$SCRIPTS_DIR/wal-video" ] && [ -f "$SCRIPTS_DIR/wal-video.c" ]; then
-        gcc -O2 "$SCRIPTS_DIR/wal-video.c" -o "$SCRIPTS_DIR/wal-video" \
-            $(pkg-config --cflags --libs gtk+-3.0 gtk-layer-shell-0) >/dev/null 2>&1 || true
+    # Build native wal-video C++20 layer-shell daemon on the fly if not yet compiled
+    if [ ! -x "$SCRIPTS_DIR/wal-video" ] && [ -f "$SCRIPTS_DIR/Makefile" ]; then
+        make -C "$SCRIPTS_DIR" wal-video >/dev/null 2>&1 || true
     fi
 
     if [ -x "$SCRIPTS_DIR/wal-video" ]; then
         nohup "$SCRIPTS_DIR/wal-video" "$wp" >/dev/null 2>&1 &
         disown
+        return 0
+    fi
+
+    if command -v mpvpaper >/dev/null 2>&1; then
+        mpvpaper -f -o "no-audio loop hwdec=auto panscan=1.0" '*' "$wp" >/dev/null 2>&1 || true
         return 0
     fi
 
@@ -102,8 +114,8 @@ apply_wallpaper() {
     ext="${ext,,}"
 
     case "$ext" in
-        mp4|webm|mkv|avi|mov)
-            # Video wallpaper -> use mpvpaper or native wal-video layer-shell daemon
+        mp4|webm|mkv|avi|mov|flv|wmv|m4v|ts|ogv|3gp|webp|apng|avif|jxl|mp3|flac|wav|ogg|opus|m4a|aac|wma)
+            # Video, animated/static WebP/AVIF/APNG/JXL, or Audio visualizer -> native wal-video daemon
             pkill -x swaybg >/dev/null 2>&1 || true
             pkill -x swww-daemon >/dev/null 2>&1 || true
             stop_video_daemons
@@ -115,7 +127,7 @@ apply_wallpaper() {
             fi
             ;;
         gif)
-            # Animated GIF -> prefer swww, then mpvpaper / wal-video, then swaybg
+            # Animated GIF -> prefer swww if installed, otherwise native wal-video, then swaybg
             pkill -x swaybg >/dev/null 2>&1 || true
             stop_video_daemons
             if command -v swww >/dev/null 2>&1; then
@@ -136,7 +148,7 @@ apply_wallpaper() {
             fi
             ;;
         *)
-            # Static image (.png, .jpg, .jpeg, .webp) -> kill video daemons to save 100% video RAM
+            # Static image (.png, .jpg, .jpeg, .bmp, .svg) -> kill video daemons to save RAM
             stop_video_daemons
             if command -v swww >/dev/null 2>&1; then
                 pkill -x swaybg >/dev/null 2>&1 || true
@@ -153,6 +165,8 @@ apply_wallpaper() {
                 pkill -x swaybg >/dev/null 2>&1 || true
                 nohup swaybg -i "$wp" -m fill >/dev/null 2>&1 &
                 disown
+            else
+                start_video_wallpaper "$wp" || true
             fi
             ;;
     esac
@@ -183,6 +197,16 @@ reload_apps() {
     if pgrep -x cava >/dev/null 2>&1; then
         pkill -USR1 -x cava >/dev/null 2>&1 || true
     fi
+
+    # 6. Mako notifications
+    if command -v makoctl >/dev/null 2>&1 && pgrep -x mako >/dev/null 2>&1; then
+        makoctl reload >/dev/null 2>&1 || true
+    fi
+
+    # 7. Interactive Island (SIGUSR2 reloads palette & config live)
+    if [ -x "$SCRIPTS_DIR/island" ]; then
+        "$SCRIPTS_DIR/island" --reload >/dev/null 2>&1 || true
+    fi
 }
 
 apply_auto_theme() {
@@ -193,7 +217,8 @@ apply_auto_theme() {
         current_wp="$DEFAULT_WALLPAPER"
     fi
     rm -f "$COLOR_CACHE_FILE"
-    python3 "$PALETTE_GEN" "$current_wp"
+    ensure_native_bins
+    "$PALETTE_GEN" "$current_wp"
     reload_apps
     if command -v notify-send >/dev/null 2>&1; then
         local icon_path="$current_wp"
@@ -223,7 +248,8 @@ apply_picker_theme() {
     fi
 
     echo "$picked" > "$COLOR_CACHE_FILE"
-    python3 "$PALETTE_GEN" --color "$picked"
+    ensure_native_bins
+    "$PALETTE_GEN" --color "$picked"
     reload_apps
     if command -v notify-send >/dev/null 2>&1; then
         notify-send -u low -i color-picker "Tema Dinámico" "Tema aplicado con color seleccionado: $picked" 2>/dev/null || true
@@ -247,7 +273,8 @@ apply_zenity_palette_theme() {
     fi
 
     echo "$picked" > "$COLOR_CACHE_FILE"
-    python3 "$PALETTE_GEN" --color "$picked"
+    ensure_native_bins
+    "$PALETTE_GEN" --color "$picked"
     reload_apps
     if command -v notify-send >/dev/null 2>&1; then
         notify-send -u low -i color-picker "Tema Dinámico" "Tema aplicado con color: $picked" 2>/dev/null || true
@@ -255,10 +282,19 @@ apply_zenity_palette_theme() {
 }
 
 select_theme_mode_menu() {
-    local choices="󰸉 1. Tema Automático (Desde Wallpaper)\n󰏘 2. Color Picker (Gotero - Clic en pantalla)\n󰈊 3. Paleta de Colores (Rueda interactiva)"
+    local choices="󰏘 1. Tema Gris-Azul (Graphite Fjord Slate)\n󰸉 2. Tema Automático (Desde Wallpaper)\n󰈊 3. Color Picker (Gotero - Clic en pantalla)\n󰸌 4. Paleta de Colores (Rueda interactiva)"
     local selected
-    selected=$(printf "%b" "$choices" | fuzzel --dmenu --prompt="󰏘 Modo de Tema: " --lines=4 --width=45) || exit 0
+    selected=$(printf "%b" "$choices" | fuzzel --dmenu --prompt="󰏘 Modo de Tema: " --lines=5 --width=46) || exit 0
     case "$selected" in
+        *"Gris-Azul"*|*"Slate"*)
+            echo "slate" > "$COLOR_CACHE_FILE"
+            ensure_native_bins
+            "$PALETTE_GEN" --slate
+            reload_apps
+            if command -v notify-send >/dev/null 2>&1; then
+                notify-send -u low "Tema Aplicado" "Paleta Graphite Fjord (Gris-Azul) activada" 2>/dev/null || true
+            fi
+            ;;
         *"Automático"*)
             apply_auto_theme
             ;;
@@ -287,10 +323,11 @@ main() {
                 if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
                     apply_wallpaper "$target_wp"
                 fi
+                ensure_native_bins
                 if [ -f "$COLOR_CACHE_FILE" ] && [ -s "$COLOR_CACHE_FILE" ]; then
-                    python3 "$PALETTE_GEN" --color "$(cat "$COLOR_CACHE_FILE")"
+                    "$PALETTE_GEN" --color "$(cat "$COLOR_CACHE_FILE")"
                 else
-                    python3 "$PALETTE_GEN" "$target_wp"
+                    "$PALETTE_GEN" "$target_wp"
                 fi
                 if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
                     reload_apps
@@ -299,6 +336,16 @@ main() {
                 ;;
             --auto)
                 apply_auto_theme
+                exit 0
+                ;;
+            --slate)
+                echo "slate" > "$COLOR_CACHE_FILE"
+                ensure_native_bins
+                "$PALETTE_GEN" --slate
+                reload_apps
+                if command -v notify-send >/dev/null 2>&1; then
+                    notify-send -u low "Tema Aplicado" "Paleta Graphite Fjord (Gris-Azul) activada" 2>/dev/null || true
+                fi
                 exit 0
                 ;;
             --picker)
@@ -316,7 +363,8 @@ main() {
             --color)
                 if [ -n "${2:-}" ]; then
                     echo "$2" > "$COLOR_CACHE_FILE"
-                    python3 "$PALETTE_GEN" --color "$2"
+                    ensure_native_bins
+                    "$PALETTE_GEN" --color "$2"
                     reload_apps
                     exit 0
                 else
@@ -355,7 +403,8 @@ main() {
     rm -f "$COLOR_CACHE_FILE"
 
     # Generate all dynamic theme files (extracts a frame automatically if GIF/video)
-    python3 "$PALETTE_GEN" "$target_wp"
+    ensure_native_bins
+    "$PALETTE_GEN" "$target_wp"
 
     # Set wallpaper on screen (if inside a Wayland session)
     if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then

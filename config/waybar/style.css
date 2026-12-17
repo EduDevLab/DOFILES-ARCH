@@ -1,70 +1,71 @@
 /* ==============================================================================
-   WAYBAR STYLE - ULTRA MINIMALISTA & DINÁMICO (BASADO EN EL WALLPAPER)
+   WAYBAR STYLE - ARCHITECTURAL SHARP MINIMAL (0px Radius, Dynamic Palette)
    ============================================================================== */
 
 @import "colors.css";
 
 * {
     font-family: "JetBrainsMono Nerd Font", "CaskaydiaCove Nerd Font", monospace;
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 12px;
+    font-weight: 500;
     min-height: 0;
     border: none;
     border-radius: 0;
+    box-shadow: none;
+    text-shadow: none;
     margin: 0;
     padding: 0;
 }
 
-/* Barra flotante unificada (sin cajas anidadas) */
+/* Single hairline bar aligned with 10px window grid */
 window#waybar {
     background-color: @bg_main;
     border: 1px solid @border_subtle;
-    border-radius: 10px;
+    border-radius: 0;
     color: @fg_main;
-    transition: background-color 0.25s ease;
 }
 
 window#waybar.hidden {
     opacity: 0.2;
 }
 
-/* Tooltip emergente */
+/* Minimal sharp tooltip */
 tooltip {
-    background: @bg_tooltip;
-    border: 1px solid @border_clock;
-    border-radius: 8px;
+    background-color: @bg_tooltip;
+    border: 1px solid @border_subtle;
+    border-radius: 0;
     color: @fg_main;
 }
 
 tooltip label {
-    padding: 6px 8px;
+    padding: 6px 10px;
     color: @fg_main;
 }
 
-/* --- Espacios de Trabajo (Workspaces) --- */
+/* --- Workspaces: quiet numbers, single sharp solid block on active --- */
 #workspaces {
-    margin: 3px 6px;
-    padding: 0 2px;
+    margin: 5px 6px;
+    padding: 0;
 }
 
 #workspaces button {
-    padding: 1px 7px;
+    padding: 0 8px;
     margin: 0 2px;
     color: @fg_dim;
-    border-radius: 6px;
-    background: transparent;
-    transition: all 0.18s ease;
+    background-color: @bg_workspaces;
+    border-radius: 0;
+    transition: background-color 120ms ease, color 120ms ease;
 }
 
 #workspaces button:hover {
     background-color: @bg_hover;
-    color: @primary;
+    color: @fg_main;
 }
 
 #workspaces button.active {
     background-color: @primary;
     color: @fg_dark;
-    font-weight: 800;
+    font-weight: 700;
 }
 
 #workspaces button.urgent {
@@ -72,16 +73,16 @@ tooltip label {
     color: #FFFFFF;
 }
 
-/* --- Centro: Reloj & Pomodoro --- */
+/* --- Center: quiet typographic clock anchor --- */
 #clock {
-    padding: 2px 10px;
-    margin: 3px 0;
-    border-radius: 6px;
-    color: @primary;
-    font-size: 13.5px;
+    padding: 0 12px;
+    margin: 4px 0;
+    background-color: transparent;
+    color: @fg_main;
+    font-size: 12.5px;
     font-weight: 700;
-    letter-spacing: 0.3px;
-    transition: background-color 0.18s ease, color 0.18s ease;
+    letter-spacing: 0.5px;
+    transition: background-color 120ms ease, color 120ms ease;
 }
 
 #clock:hover {
@@ -89,85 +90,50 @@ tooltip label {
     color: @primary;
 }
 
-#custom-pomodoro {
-    padding: 2px 8px;
-    margin: 3px 0;
-    border-radius: 6px;
-    color: @primary;
-    font-size: 13.5px;
-    background: transparent;
-    transition: all 0.18s ease;
-}
-
-#custom-pomodoro.idle {
-    font-size: 16px;
-    opacity: 0.85;
-}
-
-#custom-pomodoro:hover {
-    background-color: @bg_hover;
-    color: @primary;
-    opacity: 1;
-}
-
-#custom-pomodoro.work {
-    background-color: @bg_hover;
-    color: @primary;
-}
-
-#custom-pomodoro.break {
-    background-color: @bg_module;
-    color: @teal;
-}
-
-#custom-pomodoro.paused {
-    color: @primary;
-    opacity: 0.65;
-}
-
-/* --- Módulos Derechos (Limpios, color del tema y sin bordes internos) --- */
+/* --- Right Telemetry: quiet chalky mineral accents with open breathing room --- */
 #pulseaudio,
 #backlight,
 #bluetooth,
 #network,
-#battery,
-#custom-keybinds,
-#tray {
-    background: transparent;
-    border-radius: 6px;
-    margin: 3px 2px;
-    padding: 2px 7px;
-    color: @primary;
-    transition: background-color 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+#battery {
+    background-color: transparent;
+    border-radius: 0;
+    margin: 4px 0;
+    padding: 0 9px;
+    color: @fg_main;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+#pulseaudio,
+#backlight {
+    color: @sand;
+}
+
+#network {
+    color: @heather;
+}
+
+#battery {
+    color: @mint;
 }
 
 #pulseaudio:hover,
 #backlight:hover,
 #bluetooth:hover,
 #network:hover,
-#battery:hover,
-#custom-keybinds:hover {
+#battery:hover {
     background-color: @bg_hover;
-    color: @primary;
-    opacity: 1;
+    color: @fg_main;
 }
 
-/* Iconos solos más grandes */
-#bluetooth,
-#network,
-#custom-keybinds {
-    font-size: 16px;
-    padding: 2px 8px;
-}
-
-/* Estados específicos */
+/* Specific telemetry states */
 #pulseaudio.muted {
     color: @error;
 }
 
 #bluetooth.disabled,
 #bluetooth.off {
-    color: @primary;
+    color: @fg_dim;
     opacity: 0.45;
 }
 
@@ -184,22 +150,22 @@ tooltip label {
     color: @primary;
 }
 
+#battery.warning:not(.charging) {
+    color: @lime;
+}
+
 #battery.critical:not(.charging) {
     color: @error;
-    animation: blink 0.9s linear infinite alternate;
 }
 
-@keyframes blink {
-    to {
-        background-color: @error;
-        color: #FFFFFF;
-    }
-}
-
-/* Bandeja del sistema (Tray) */
+/* System Tray separated by a single 1px vertical hairline */
 #tray {
-    margin-right: 6px;
-    padding: 2px 6px;
+    background-color: transparent;
+    border-left: 1px solid @border_subtle;
+    border-radius: 0;
+    margin: 6px 6px 6px 4px;
+    padding: 0 4px 0 10px;
+    color: @fg_dim;
 }
 
 #tray > .passive {

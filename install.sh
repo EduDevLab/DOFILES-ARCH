@@ -6,7 +6,7 @@
 # - Network & Bluetooth: NetworkManager (nmtui), BlueZ (bluetoothctl), Blueman
 # - Hyprland & Wayland: Hyprland, Waybar, Fuzzel, Kitty, Yazi, Neovim (LazyVim)
 # - Wallpapers (Static & Animated): swaybg, swww, mpvpaper, ffmpeg, matugen, magick
-# - Apps & Utilities: Chromium, Obsidian, VS Code, Thunar, Btop, Cava, Fastfetch
+# - Apps & Utilities: Chromium, Obsidian, VS Code, Spotify, LocalSend, Thunar, Btop, Cava, Fastfetch
 # ==============================================================================
 
 set -euo pipefail
@@ -88,6 +88,14 @@ install_packages() {
         brightnessctl
         libnotify
         mako
+        gtk3
+        gtk-layer-shell
+        curl
+        openssl
+        nlohmann-json
+        pkgconf
+        gcc
+        make
 
         # --- Audio (PipeWire + WirePlumber + Controls) ---
         pipewire
@@ -149,7 +157,6 @@ install_packages() {
         swaybg
         swww
         mpv
-        python
         imagemagick
 
         # --- Desktop Applications (Configured in Hyprland & Yazi Openers) ---
@@ -183,8 +190,8 @@ install_packages() {
     fi
 
     if [ -n "$aur_helper" ]; then
-        info "Installing AUR packages (swww, mpvpaper, matugen-bin, pwvucontrol)..."
-        "$aur_helper" -S --needed --noconfirm swww mpvpaper matugen-bin pwvucontrol || \
+        info "Installing AUR packages (mpvpaper, matugen-bin, pwvucontrol, spotify, localsend-bin)..."
+        "$aur_helper" -S --needed --noconfirm mpvpaper matugen-bin pwvucontrol spotify localsend-bin || \
             warn "Some optional AUR packages could not be built; fallback tools are already installed."
     fi
 }
@@ -198,6 +205,17 @@ enable_services_and_shell() {
     sudo systemctl enable --now NetworkManager.service 2>/dev/null || true
     sudo systemctl enable --now bluetooth.service 2>/dev/null || true
     systemctl --user enable --now pipewire.service pipewire-pulse.service wireplumber.service 2>/dev/null || true
+
+    # Allow LocalSend discovery & transfer (53317 TCP/UDP) when a firewall is active
+    if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld; then
+        info "Opening LocalSend ports (53317/tcp, 53317/udp) in firewalld..."
+        sudo firewall-cmd --permanent --add-port=53317/tcp --add-port=53317/udp >/dev/null 2>&1 || true
+        sudo firewall-cmd --reload >/dev/null 2>&1 || true
+    elif command -v ufw >/dev/null 2>&1 && sudo ufw status 2>/dev/null | grep -q "Status: active"; then
+        info "Opening LocalSend ports (53317/tcp, 53317/udp) in ufw..."
+        sudo ufw allow 53317/tcp >/dev/null 2>&1 || true
+        sudo ufw allow 53317/udp >/dev/null 2>&1 || true
+    fi
 
     # Install Oh My Zsh + plugins if ~/.oh-my-zsh is missing
     if [ ! -d "$HOME/.oh-my-zsh" ]; then
@@ -255,6 +273,7 @@ deploy_configs() {
         yazi
         nvim
         fuzzel
+        mako
         gtk-3.0
         gtk-4.0
         btop
@@ -273,15 +292,20 @@ deploy_configs() {
         deploy_item "$REPO_DIR/config/starship.toml" "$CONFIG_DEST/starship.toml"
     fi
 
+    if [ -f "$REPO_DIR/config/spotify-flags.conf" ]; then
+        deploy_item "$REPO_DIR/config/spotify-flags.conf" "$CONFIG_DEST/spotify-flags.conf"
+    fi
+
     if [ -f "$REPO_DIR/zsh/.zshrc" ]; then
         deploy_item "$REPO_DIR/zsh/.zshrc" "$HOME/.zshrc"
     fi
 
-    # Ensure scripts are executable and compile native wal-video daemon
-    chmod +x "$CONFIG_DEST/hypr/scripts/"*.sh "$CONFIG_DEST/hypr/scripts/"*.py 2>/dev/null || true
-    if [ -f "$CONFIG_DEST/hypr/scripts/wal-video.c" ] && command -v gcc >/dev/null 2>&1; then
-        gcc -O2 "$CONFIG_DEST/hypr/scripts/wal-video.c" -o "$CONFIG_DEST/hypr/scripts/wal-video" \
-            $(pkg-config --cflags --libs gtk+-3.0 gtk-layer-shell-0) 2>/dev/null || true
+    # Ensure scripts are executable and compile native C++20 desktop binaries
+    chmod +x "$CONFIG_DEST/hypr/scripts/"*.sh 2>/dev/null || true
+    if [ -f "$CONFIG_DEST/hypr/scripts/Makefile" ] && command -v make >/dev/null 2>&1; then
+        info "Compiling native C++20 (wal-video, island, settings, palette, pomodoro, displays, keybinds) binaries..."
+        make -C "$CONFIG_DEST/hypr/scripts" -j"$(nproc)"
+        ok "Compiled all native C++20 desktop binaries."
     fi
     chmod +x "$REPO_DIR/script.sh" 2>/dev/null || true
 }

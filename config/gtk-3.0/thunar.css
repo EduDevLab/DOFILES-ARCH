@@ -7,6 +7,23 @@
 .thunar * {
     outline: none;
     border: none;
+    border-radius: 0px;
+}
+
+/* Sharp 0px corners across all GTK dialogs, menus, popovers, buttons, and inputs */
+window,
+dialog,
+popover,
+popover contents,
+menu,
+menuitem,
+tooltip,
+button,
+entry,
+notebook tab,
+frame,
+scrolledwindow {
+    border-radius: 0px;
 }
 
 /* =============================================================================
@@ -43,12 +60,10 @@
 /* Main file view frame */
 .thunar .frame.standard-view {
     padding: 10px;
-    margin: 10px 15px 0 0;
-    border-radius: 15px;
+    margin: 8px 12px 0 0;
+    border-radius: 0px;
+    border: 1px solid alpha(@accent_color, 0.18);
     background-color: @headerbar_bg_color;
-    animation: fading 400ms ease forwards;
-    opacity: 0;
-    animation-delay: 250ms;
 }
 
 .thunar .frame.standard-view .view:not(.rubberband),
@@ -75,20 +90,21 @@
 
 .thunar header.top tabs .reorderable-page {
     margin: 0;
-    transition: all ease 300ms;
+    border-radius: 0px;
+    border-bottom: 2px solid transparent;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 .thunar header.top tabs .reorderable-page + .reorderable-page {
-    margin: 0 0 0 10px;
+    margin: 0 0 0 8px;
 }
 
 .thunar header.top tabs .reorderable-page:hover {
     background-color: alpha(@accent_color, 0.08);
-
 }
 .thunar header.top tabs .reorderable-page:checked {
     color: @accent_color;
-    background-color: alpha(@accent_color, 0.15);
-
+    background-color: alpha(@accent_color, 0.12);
+    border-bottom: 2px solid @accent_color;
 }
 
 /* =============================================================================
@@ -96,26 +112,25 @@
    ============================================================================= */
 
 .thunar .sidebar {
-    padding: 0 20px;
+    padding: 0 16px;
     background: none;
-    animation: fading 600ms ease forwards;
-    animation-delay: 100ms;
-    opacity: 0;
 }
 
 .thunar .sidebar .view {
-    padding: 8px 4px;
-    border-radius: 10px;
+    padding: 7px 6px;
+    border-radius: 0px;
+    border-left: 2px solid transparent;
     background: none;
-    transition: all ease 300ms;
+    transition: background-color 150ms ease, color 150ms ease;
 }
 
 .thunar .sidebar .view:hover {
-    background: alpha(@window_fg_color, 0.1);
+    background: alpha(@window_fg_color, 0.08);
 }
 
 .thunar .sidebar .view:selected {
-    background: alpha(@accent_color, 0.15);
+    background: alpha(@accent_color, 0.14);
+    border-left: 2px solid @accent_color;
     color: @accent_color;
 }
 
@@ -175,9 +190,10 @@
 
 .thunar statusbar {
     background-color: @headerbar_bg_color;
-    border-radius: 15px;
-    padding: 10px 10px;
-    margin: 15px 5px 15px -10px;
+    border-radius: 0px;
+    border: 1px solid alpha(@accent_color, 0.20);
+    padding: 8px 10px;
+    margin: 10px 12px 10px 0;
     color: @window_fg_color;
 }
 
@@ -188,15 +204,4 @@
 
 .thunar box.vertical .image {
     margin: 15px;
-}
-
-
-/* =============================================================================
-   Animation
-   ============================================================================= */
-
-@keyframes fading {
-    to {
-        opacity: 1;
-    }
 }
