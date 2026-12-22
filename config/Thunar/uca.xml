@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+<action>
+	<icon>utilities-terminal</icon>
+	<name>Abrir en Kitty</name>
+	<submenu></submenu>
+	<unique-id>1700000000000001-1</unique-id>
+	<command>kitty --directory %f</command>
+	<description>Abrir terminal Kitty en esta carpeta</description>
+	<range></range>
+	<patterns>*</patterns>
+	<startup-notify/>
+	<directories/>
+</action>
+<action>
+	<icon>nvim</icon>
+	<name>Abrir en Neovim</name>
+	<submenu></submenu>
+	<unique-id>1700000000000002-2</unique-id>
+	<command>kitty -e nvim %f</command>
+	<description>Editar archivo o carpeta en Neovim</description>
+	<range></range>
+	<patterns>*</patterns>
+	<directories/>
+	<text-files/>
+	<other-files/>
+</action>
+<action>
+	<icon>preferences-desktop-wallpaper</icon>
+	<name>Establecer como Wallpaper</name>
+	<submenu></submenu>
+	<unique-id>1700000000000003-3</unique-id>
+	<command>~/.config/hypr/scripts/theme-switch.sh %f</command>
+	<description>Aplicar fondo y regenerar paleta dinámica del sistema</description>
+	<range></range>
+	<patterns>*</patterns>
+	<image-files/>
+	<video-files/>
+</action>
+<action>
+	<icon>edit-copy</icon>
+	<name>Copiar ruta</name>
+	<submenu></submenu>
+	<unique-id>1700000000000004-4</unique-id>
+	<command>printf '%s' %f | wl-copy</command>
+	<description>Copiar ruta completa al portapapeles</description>
+	<range></range>
+	<patterns>*</patterns>
+	<directories/>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+<action>
+	<icon>document-send</icon>
+	<name>Enviar con LocalSend</name>
+	<submenu></submenu>
+	<unique-id>1700000000000005-5</unique-id>
+	<command>localsend %F</command>
+	<description>Enviar archivos seleccionados por red local</description>
+	<range></range>
+	<patterns>*</patterns>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+</actions>

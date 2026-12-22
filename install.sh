@@ -86,6 +86,7 @@ install_packages() {
         grim
         slurp
         brightnessctl
+        power-profiles-daemon
         libnotify
         mako
         gtk3
@@ -201,9 +202,10 @@ enable_services_and_shell() {
         return
     fi
 
-    info "Enabling system services (NetworkManager, Bluetooth, PipeWire)..."
+    info "Enabling system services (NetworkManager, Bluetooth, Power Profiles, PipeWire)..."
     sudo systemctl enable --now NetworkManager.service 2>/dev/null || true
     sudo systemctl enable --now bluetooth.service 2>/dev/null || true
+    sudo systemctl enable --now power-profiles-daemon.service 2>/dev/null || true
     systemctl --user enable --now pipewire.service pipewire-pulse.service wireplumber.service 2>/dev/null || true
 
     # Allow LocalSend discovery & transfer (53317 TCP/UDP) when a firewall is active
@@ -276,6 +278,7 @@ deploy_configs() {
         mako
         gtk-3.0
         gtk-4.0
+        Thunar
         btop
         cava
         fastfetch
@@ -303,7 +306,7 @@ deploy_configs() {
     # Ensure scripts are executable and compile native C++20 desktop binaries
     chmod +x "$CONFIG_DEST/hypr/scripts/"*.sh 2>/dev/null || true
     if [ -f "$CONFIG_DEST/hypr/scripts/Makefile" ] && command -v make >/dev/null 2>&1; then
-        info "Compiling native C++20 (wal-video, island, settings, palette, pomodoro, displays, keybinds) binaries..."
+        info "Compiling native C++20 (wal-video, island, settings, palette, pomodoro, displays, keybinds, power-mode) binaries..."
         make -C "$CONFIG_DEST/hypr/scripts" -j"$(nproc)"
         ok "Compiled all native C++20 desktop binaries."
     fi

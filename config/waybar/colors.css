@@ -1,24 +1,24 @@
 /* ==============================================================================
    WAYBAR DYNAMIC COLORS (Matte Slate & Chalky Mineral Palette)
    ============================================================================== */
-@define-color bg_main rgba(38, 51, 43, 0.94);
-@define-color bg_tooltip rgba(44, 59, 51, 0.97);
-@define-color bg_workspaces rgba(32, 43, 36, 0.82);
-@define-color bg_window rgba(52, 70, 59, 0.45);
-@define-color bg_clock rgba(52, 70, 59, 0.55);
-@define-color bg_module rgba(52, 70, 59, 0.45);
-@define-color bg_hover rgba(61, 86, 71, 0.72);
+@define-color bg_main rgba(38, 42, 51, 0.94);
+@define-color bg_tooltip rgba(44, 49, 60, 0.97);
+@define-color bg_workspaces rgba(32, 36, 44, 0.82);
+@define-color bg_window rgba(52, 58, 70, 0.45);
+@define-color bg_clock rgba(52, 58, 70, 0.55);
+@define-color bg_module rgba(52, 58, 70, 0.45);
+@define-color bg_hover rgba(62, 70, 86, 0.72);
 
-@define-color border_subtle rgba(75, 102, 86, 0.45);
-@define-color border_clock rgba(75, 102, 86, 0.55);
-@define-color glow_active rgba(95, 181, 130, 0.4);
-@define-color glow_hover rgba(95, 181, 130, 0.22);
+@define-color border_subtle rgba(77, 85, 102, 0.45);
+@define-color border_clock rgba(77, 85, 102, 0.55);
+@define-color glow_active rgba(115, 146, 178, 0.4);
+@define-color glow_hover rgba(115, 146, 178, 0.22);
 
-@define-color fg_main #D5E0D9;
-@define-color fg_dim #86998E;
-@define-color fg_dark #1E2822;
-@define-color primary #5FB582;
-@define-color secondary #4A7F63;
+@define-color fg_main #D4D8E0;
+@define-color fg_dim #858B98;
+@define-color fg_dark #1D2129;
+@define-color primary #7392B2;
+@define-color secondary #56697E;
 @define-color tertiary #9E86B0;
 @define-color mint #8CA68B;
 @define-color lime #C7B697;

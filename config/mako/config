@@ -16,10 +16,10 @@ anchor=top-right
 max-visible=4
 layer=overlay
 
-background-color=#26332BF5
-text-color=#D5E0D9
-border-color=#599672
-progress-color=over #5FB58233
+background-color=#262A33F5
+text-color=#D4D8E0
+border-color=#687E96
+progress-color=over #7392B233
 
 [urgency=high]
 border-color=#B86E78

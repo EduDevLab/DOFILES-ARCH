@@ -1,16 +1,9 @@
-/* Thunar theme */
-
 /* =============================================================================
-   Global Resets
+   Thunar Modern Sharp Minimalist Theme (0px radius + Dynamic Wallpaper Palette)
    ============================================================================= */
 
-.thunar * {
-    outline: none;
-    border: none;
-    border-radius: 0px;
-}
-
-/* Sharp 0px corners across all GTK dialogs, menus, popovers, buttons, and inputs */
+/* Global sharp resets */
+.thunar *,
 window,
 dialog,
 popover,
@@ -22,186 +15,286 @@ button,
 entry,
 notebook tab,
 frame,
-scrolledwindow {
+scrolledwindow,
+scrollbar,
+scrollbar slider {
+    outline: none;
     border-radius: 0px;
 }
 
-/* =============================================================================
-   Window & Background
-   ============================================================================= */
-
-.thunar.background {
-    background: @window_bg_color;
-}
-
-.thunar .titlebar {
-    background: inherit;
-}
-
-.thunar .titlebutton.close {
-    margin: 0 15px 0 0;
-}
-
-/* =============================================================================
-   Layout Containers
-   ============================================================================= */
-
-/* Paned separator between sidebar and main view */
-.thunar paned > separator {
-    min-width: 4px;
-    margin-right: -7px;
-    margin-left: -7px;
-    background: none;
-    background-image: none;
+.thunar * {
+    border: none;
     box-shadow: none;
 }
 
-
-/* Main file view frame */
-.thunar .frame.standard-view {
-    padding: 10px;
-    margin: 8px 12px 0 0;
-    border-radius: 0px;
-    border: 1px solid alpha(@accent_color, 0.18);
-    background-color: @headerbar_bg_color;
+/* =============================================================================
+   Window & Subtle Glass Background (pairs with Hyprland blur)
+   ============================================================================= */
+.thunar.background {
+    background-color: alpha(@window_bg_color, 0.94);
+    color: @window_fg_color;
 }
 
-.thunar .frame.standard-view .view:not(.rubberband),
-.thunar .frame.standard-view .view *:not(.rubberband) {
+.thunar .titlebar {
+    background-color: alpha(@headerbar_bg_color, 0.96);
+    padding: 8px 10px 4px 10px;
+}
+
+/* =============================================================================
+   Toolbar & Modern Breadcrumb Path Bar
+   ============================================================================= */
+.thunar toolbar,
+.thunar .primary-toolbar {
+    background-color: alpha(@headerbar_bg_color, 0.96);
+    border-bottom: 1px solid alpha(@accent_color, 0.16);
+    padding: 6px 10px;
+}
+
+.thunar toolbar button,
+.thunar .image-button {
     background-color: transparent;
+    color: alpha(@window_fg_color, 0.72);
+    padding: 6px 8px;
+    margin: 0 2px;
+    border: 1px solid transparent;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
-.thunar .frame.standard-view .view *:selected {
+.thunar toolbar button:hover,
+.thunar .image-button:hover {
+    background-color: alpha(@accent_color, 0.10);
+    color: @accent_color;
+    border-color: alpha(@accent_color, 0.35);
+}
+
+.thunar toolbar button:active,
+.thunar button.toggle:checked {
+    background-color: alpha(@accent_color, 0.18);
     color: @accent_color;
 }
 
-.thunar .rubberband {
-    background-color: alpha(@accent_color, 0.15);
-    border: 1px solid alpha(@accent_color, 0.15);
-}
-
-
-/*  Tabs */
-.thunar header.top {
-    background: none;
-    padding: 0 10px 0 0;
-    margin: 3px 0 -3px -2px;
-}
-
-.thunar header.top tabs .reorderable-page {
-    margin: 0;
-    border-radius: 0px;
+.thunar .path-bar-button,
+.thunar .location-button {
+    background-color: transparent;
+    color: alpha(@window_fg_color, 0.65);
+    padding: 5px 10px;
+    margin: 0 1px;
     border-bottom: 2px solid transparent;
-    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
-}
-.thunar header.top tabs .reorderable-page + .reorderable-page {
-    margin: 0 0 0 8px;
+    font-weight: 500;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
-.thunar header.top tabs .reorderable-page:hover {
+.thunar .path-bar-button:hover,
+.thunar .location-button:hover {
     background-color: alpha(@accent_color, 0.08);
+    color: @window_fg_color;
 }
-.thunar header.top tabs .reorderable-page:checked {
+
+.thunar .location-button.toggle:checked,
+.thunar .path-bar-button.toggle:checked {
+    background-color: alpha(@accent_color, 0.14);
     color: @accent_color;
-    background-color: alpha(@accent_color, 0.12);
     border-bottom: 2px solid @accent_color;
+    font-weight: 700;
+}
+
+.thunar entry {
+    background-color: alpha(@window_bg_color, 0.90);
+    color: @window_fg_color;
+    border: 1px solid alpha(@accent_color, 0.30);
+    padding: 4px 10px;
+    caret-color: @accent_color;
+}
+
+.thunar entry:focus {
+    border-color: @accent_color;
+    background-color: @window_bg_color;
 }
 
 /* =============================================================================
    Sidebar Navigation
    ============================================================================= */
+.thunar paned > separator {
+    min-width: 1px;
+    background-color: alpha(@accent_color, 0.14);
+    background-image: none;
+}
 
 .thunar .sidebar {
-    padding: 0 16px;
-    background: none;
+    background-color: alpha(@sidebar_bg_color, 0.92);
+    padding: 8px 6px;
 }
 
 .thunar .sidebar .view {
-    padding: 7px 6px;
-    border-radius: 0px;
+    background-color: transparent;
+    color: alpha(@window_fg_color, 0.78);
+    padding: 6px 10px;
+    margin: 1px 0;
     border-left: 2px solid transparent;
-    background: none;
-    transition: background-color 150ms ease, color 150ms ease;
+    transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
 }
 
 .thunar .sidebar .view:hover {
-    background: alpha(@window_fg_color, 0.08);
-}
-
-.thunar .sidebar .view:selected {
-    background: alpha(@accent_color, 0.14);
-    border-left: 2px solid @accent_color;
-    color: @accent_color;
-}
-
-/* =============================================================================
-   Path Bar & Location Buttons
-   ============================================================================= */
-
-.thunar .path-bar-button {
-    margin: 0;
-    padding: 8px 5px;
-    transition: all ease 0.4s;
-}
-
-.thunar .location-button.toggle:checked,
-.thunar .path-bar-button.toggle:checked {
-    padding: 8px 25px;
-    background: alpha(@accent_color, 0.15);
-    color: @accent_color;
-    box-shadow: none;
-}
-
-.thunar .location-button.path-bar-button:not(:checked) {
-    background-color: @headerbar_bg_color;
-}
-
-.thunar .location-button.path-bar-button:not(:checked):hover {
-    background: alpha(@accent_color, 0.08);
-    color: alpha(@accent_color, 0.8);
-}
-
-.thunar .location-button.toggle+.location-button.toggle:checked {
-    margin-left: 0px;
-    padding: 0 25px;
-}
-
-.thunar .titlebar {
-    padding: 15px 0 5px 0;
-}
-
-/* =============================================================================
-   Buttons
-   ============================================================================= */
-
-.thunar button.toggle:checked {
-    color: @accent_color;
-}
-
-.thunar .image-button {
-    padding: 8px;
-    margin: 0 0 0 8px;
-    transition: all ease 0.4s;
-}
-
-/* =============================================================================
-   Status Bar
-   ============================================================================= */
-
-.thunar statusbar {
-    background-color: @headerbar_bg_color;
-    border-radius: 0px;
-    border: 1px solid alpha(@accent_color, 0.20);
-    padding: 8px 10px;
-    margin: 10px 12px 10px 0;
+    background-color: alpha(@window_fg_color, 0.06);
     color: @window_fg_color;
 }
 
+.thunar .sidebar .view:selected {
+    background-color: alpha(@accent_color, 0.14);
+    border-left: 2px solid @accent_color;
+    color: @accent_color;
+    font-weight: 700;
+}
 
 /* =============================================================================
-   Image preview
+   Tabs
    ============================================================================= */
+.thunar notebook > header.top {
+    background-color: alpha(@headerbar_bg_color, 0.94);
+    border-bottom: 1px solid alpha(@accent_color, 0.14);
+    padding: 0 8px;
+}
 
+.thunar notebook > header.top tabs tab {
+    background-color: transparent;
+    color: alpha(@window_fg_color, 0.65);
+    padding: 6px 14px;
+    margin: 0 2px 0 0;
+    border-bottom: 2px solid transparent;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.thunar notebook > header.top tabs tab:hover {
+    background-color: alpha(@accent_color, 0.07);
+    color: @window_fg_color;
+}
+
+.thunar notebook > header.top tabs tab:checked {
+    background-color: alpha(@accent_color, 0.12);
+    color: @accent_color;
+    border-bottom: 2px solid @accent_color;
+    font-weight: 700;
+}
+
+/* =============================================================================
+   Main File View & List Headers
+   ============================================================================= */
+.thunar .frame.standard-view {
+    padding: 6px 8px;
+    margin: 0;
+    background-color: transparent;
+}
+
+.thunar .frame.standard-view .view:not(.rubberband) {
+    background-color: transparent;
+    color: @window_fg_color;
+}
+
+.thunar .frame.standard-view .view:hover {
+    background-color: alpha(@window_fg_color, 0.04);
+}
+
+.thunar .frame.standard-view .view:selected,
+.thunar .frame.standard-view .view *:selected {
+    background-color: alpha(@accent_color, 0.18);
+    color: @accent_color;
+}
+
+.thunar treeview header button {
+    background-color: alpha(@headerbar_bg_color, 0.70);
+    color: alpha(@window_fg_color, 0.60);
+    border-bottom: 1px solid alpha(@accent_color, 0.14);
+    padding: 5px 10px;
+    font-size: 9.5pt;
+    font-weight: 700;
+}
+
+.thunar treeview header button:hover {
+    color: @accent_color;
+    background-color: alpha(@accent_color, 0.08);
+}
+
+.thunar .rubberband {
+    background-color: alpha(@accent_color, 0.16);
+    border: 1px solid alpha(@accent_color, 0.65);
+}
+
+/* =============================================================================
+   Ultra-Thin Modern Scrollbars
+   ============================================================================= */
+scrollbar {
+    background-color: transparent;
+    border: none;
+}
+
+scrollbar slider {
+    min-width: 3px;
+    min-height: 24px;
+    margin: 2px;
+    background-color: alpha(@accent_color, 0.35);
+    transition: background-color 140ms ease, min-width 140ms ease;
+}
+
+scrollbar slider:hover {
+    min-width: 5px;
+    background-color: alpha(@accent_color, 0.80);
+}
+
+scrollbar slider:active {
+    background-color: @accent_color;
+}
+
+/* =============================================================================
+   Context Menus, Popovers & Tooltips
+   ============================================================================= */
+menu,
+.context-menu,
+popover,
+popover contents {
+    background-color: alpha(@popover_bg_color, 0.97);
+    color: @popover_fg_color;
+    border: 1px solid alpha(@accent_color, 0.32);
+    padding: 4px;
+}
+
+menu menuitem {
+    padding: 6px 12px;
+    color: @popover_fg_color;
+    transition: background-color 100ms ease, color 100ms ease;
+}
+
+menu menuitem:hover {
+    background-color: alpha(@accent_color, 0.18);
+    color: @accent_color;
+}
+
+menu separator {
+    background-color: alpha(@accent_color, 0.16);
+    min-height: 1px;
+    margin: 4px 6px;
+}
+
+tooltip,
+tooltip.background {
+    background-color: alpha(@headerbar_bg_color, 0.96);
+    color: @window_fg_color;
+    border: 1px solid alpha(@accent_color, 0.45);
+    padding: 4px 8px;
+}
+
+/* =============================================================================
+   Compact Status Bar
+   ============================================================================= */
+.thunar statusbar {
+    background-color: alpha(@headerbar_bg_color, 0.94);
+    border-top: 1px solid alpha(@accent_color, 0.16);
+    padding: 4px 12px;
+    margin: 0;
+    color: alpha(@window_fg_color, 0.72);
+    font-size: 9.5pt;
+}
+
+/* Image preview */
 .thunar box.vertical .image {
-    margin: 15px;
+    margin: 12px;
 }

@@ -58,7 +58,7 @@ end
 
 -- --- Programas Predeterminados (Terminal-First) ---
 local terminal    = "kitty"
-local fileManager = "kitty -e yazi"
+local fileManager = "thunar"
 local menu        = "fuzzel"
 local browser     = "chromium"
 local editor      = "kitty -e nvim"
