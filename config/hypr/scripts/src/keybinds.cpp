@@ -25,6 +25,7 @@ const std::vector<std::pair<std::regex, std::string>> COMMAND_LABELS = {
     {std::regex(R"(keybinds(\.py)?)"), "Ver todos los atajos de teclado"},
     {std::regex(R"(dotfiles-settings(\.py)?)"), "Panel de Settings de Dotfiles (Terminal TUI)"},
     {std::regex(R"(hypr-displays(\.py)?)"), "Gestor de Monitores, Acomodo y Bordes/TV"},
+    {std::regex(R"(power-mode(\s+menu)?)"), "Modo de energía (Máximo / Medio / Ahorro)"},
     {std::regex(R"(island(\.py)? --fullscreen)"), "Isla Interactiva: Modo Pantalla Completa (Canción y Letras)"},
     {std::regex(R"(island(\.py)? --next-monitor)"), "Isla Interactiva: Mover al siguiente monitor"},
     {std::regex(R"(island(\.py)? --toggle --tab localsend)"), "Isla Interactiva: Capa LocalSend (Overlay)"},

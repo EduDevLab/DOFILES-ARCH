@@ -24,6 +24,7 @@ struct HwState {
     int vol = 0;
     bool muted = false;
     int bright = -1;
+    std::string power_profile = "balanced";
 };
 
 HwState get_audio_brightness_state();

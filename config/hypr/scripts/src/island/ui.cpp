@@ -17,6 +17,9 @@ void IslandApp::apply_language() {
     gtk_button_set_label(GTK_BUTTON(btn_ls_pick_), t("󰈔 Archivo", "󰈔 File").c_str());
     gtk_button_set_label(GTK_BUTTON(btn_ls_clip_), t("󰅌 Clip", "󰅌 Clip").c_str());
     gtk_button_set_label(GTK_BUTTON(btn_ls_open_), t("󰑊 App", "󰑊 App").c_str());
+    if (btn_pwr_saver_) gtk_button_set_label(GTK_BUTTON(btn_pwr_saver_), t("󰌪 Ahorro", "󰌪 Saver").c_str());
+    if (btn_pwr_balanced_) gtk_button_set_label(GTK_BUTTON(btn_pwr_balanced_), t("󰾅 Medio", "󰾅 Balanced").c_str());
+    if (btn_pwr_perf_) gtk_button_set_label(GTK_BUTTON(btn_pwr_perf_), t("󰓅 Máximo", "󰓅 Max").c_str());
     gtk_button_set_label(GTK_BUTTON(btn_sys_picker_), t("󰈊 Color", "󰈊 Color").c_str());
     gtk_button_set_label(GTK_BUTTON(btn_sys_shot_), t("󰄀 Captura", "󰄀 Shot").c_str());
     gtk_button_set_label(GTK_BUTTON(btn_sys_caffeine_), t("󰅶 Café", "󰅶 Awake").c_str());
@@ -676,6 +679,24 @@ GtkWidget* IslandApp::build_sys_tab() {
     gtk_box_pack_start(GTK_BOX(bright_row_), lbl_sys_bright_, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hw_row), bright_row_, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(root), hw_row, FALSE, FALSE, 0);
+
+    GtkWidget* pwr_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+    btn_pwr_saver_ = gtk_button_new_with_label("󰌪 Ahorro");
+    add_css_class(btn_pwr_saver_, "tool-btn");
+    connect_clicked(btn_pwr_saver_, [this](GtkButton*) { on_sys_set_power_profile("power-saver"); });
+
+    btn_pwr_balanced_ = gtk_button_new_with_label("󰾅 Medio");
+    add_css_class(btn_pwr_balanced_, "tool-btn");
+    connect_clicked(btn_pwr_balanced_, [this](GtkButton*) { on_sys_set_power_profile("balanced"); });
+
+    btn_pwr_perf_ = gtk_button_new_with_label("󰓅 Máximo");
+    add_css_class(btn_pwr_perf_, "tool-btn");
+    connect_clicked(btn_pwr_perf_, [this](GtkButton*) { on_sys_set_power_profile("performance"); });
+
+    for (GtkWidget* b : {btn_pwr_saver_, btn_pwr_balanced_, btn_pwr_perf_}) {
+        gtk_box_pack_start(GTK_BOX(pwr_row), b, TRUE, TRUE, 0);
+    }
+    gtk_box_pack_start(GTK_BOX(root), pwr_row, FALSE, FALSE, 0);
 
     GtkWidget* tools_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
     btn_sys_picker_ = gtk_button_new_with_label("󰈊 Color");

@@ -17,6 +17,7 @@
         "backlight",
         "bluetooth",
         "network",
+        "custom/power-profile",
         "battery",
         "tray"
     ],
@@ -98,10 +99,18 @@
         "tooltip-format-disconnected": "Sin conexión",
         "on-click": "kitty -e nmtui"
     },
+    "custom/power-profile": {
+        "exec": "$HOME/.config/hypr/scripts/power-mode waybar",
+        "return-type": "json",
+        "interval": 10,
+        "signal": 9,
+        "on-click": "$HOME/.config/hypr/scripts/power-mode menu",
+        "on-click-right": "$HOME/.config/hypr/scripts/power-mode cycle"
+    },
     "battery": {
         "states": {
             "good": 85,
-            "warning": 30,
+            "warning": 25,
             "critical": 15
         },
         "format": "{icon} {capacity}%",
@@ -114,6 +123,7 @@
             "",
             "",
             ""
-        ]
+        ],
+        "on-click-right": "$HOME/.config/hypr/scripts/power-mode menu"
     }
 }

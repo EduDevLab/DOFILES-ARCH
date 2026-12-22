@@ -225,6 +225,9 @@ private:
     GtkWidget* bright_row_ = nullptr;
     GtkWidget* scale_sys_bright_ = nullptr;
     GtkWidget* lbl_sys_bright_ = nullptr;
+    GtkWidget* btn_pwr_saver_ = nullptr;
+    GtkWidget* btn_pwr_balanced_ = nullptr;
+    GtkWidget* btn_pwr_perf_ = nullptr;
     GtkWidget* btn_sys_picker_ = nullptr;
     GtkWidget* btn_sys_shot_ = nullptr;
     GtkWidget* btn_sys_caffeine_ = nullptr;
@@ -428,6 +431,10 @@ void load_track_assets_async(std::string track_key, std::string artist, std::str
     void on_sys_vol_changed(GtkRange* range);
 
     void on_sys_bright_changed(GtkRange* range);
+
+    void update_power_profile_ui(const std::string& prof);
+
+    void on_sys_set_power_profile(const std::string& prof);
 
     void on_sys_color_picker();
 

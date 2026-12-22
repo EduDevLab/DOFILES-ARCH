@@ -30,6 +30,7 @@ void IslandApp::apply_sys_data(const HwState& hw, const std::vector<ClipItem>& c
         gtk_widget_set_visible(bright_row_, FALSE);
     }
     updating_hw_sliders_ = false;
+    update_power_profile_ui(hw.power_profile);
     render_clip_items();
 }
 
@@ -114,6 +115,41 @@ void IslandApp::on_sys_bright_changed(GtkRange* range) {
         hypr::spawn_detached({"brightnessctl", "set", std::to_string(val) + "%"});
         return false;
     });
+}
+
+void IslandApp::update_power_profile_ui(const std::string& prof) {
+    if (btn_pwr_saver_) {
+        if (prof == "power-saver") add_css_class(btn_pwr_saver_, "active");
+        else remove_css_class(btn_pwr_saver_, "active");
+    }
+    if (btn_pwr_balanced_) {
+        if (prof == "balanced") add_css_class(btn_pwr_balanced_, "active");
+        else remove_css_class(btn_pwr_balanced_, "active");
+    }
+    if (btn_pwr_perf_) {
+        if (prof == "performance") add_css_class(btn_pwr_perf_, "active");
+        else remove_css_class(btn_pwr_perf_, "active");
+    }
+}
+
+void IslandApp::on_sys_set_power_profile(const std::string& prof) {
+    update_power_profile_ui(prof);
+    std::thread([this, prof]() {
+        fs::path bin = hypr::self_dir() / "power-mode";
+        if (::access(bin.c_str(), X_OK) != 0) {
+            bin = hypr::xdg_config_home() / "hypr" / "scripts" / "power-mode";
+        }
+        if (::access(bin.c_str(), X_OK) == 0) {
+            hypr::run_cmd({bin.string(), "set", prof}, "", false);
+        } else if (hypr::has_bin("powerprofilesctl")) {
+            hypr::run_cmd({"powerprofilesctl", "set", prof}, "", false);
+            if (hypr::has_bin("pkill")) {
+                hypr::run_cmd({"pkill", "-RTMIN+9", "-x", "waybar"}, "", false);
+            }
+        }
+        HwState hw = get_audio_brightness_state();
+        main_idle([this, hw]() { apply_sys_data(hw, clip_items_); });
+    }).detach();
 }
 
 void IslandApp::on_sys_color_picker() {

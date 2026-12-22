@@ -75,6 +75,9 @@ hl.on("hyprland.start", function()
     -- Isla Interactiva C++20 en modo Hover al arrancar el sistema (si autostart=true en island.json)
     hl.exec_cmd("sh -c 'sleep 0.4 && \"" .. hypr_dir .. "/scripts/island\" --autostart'")
 
+    -- Monitor de batería (alertas 25% y ~80%)
+    hl.exec_cmd(hypr_dir .. "/scripts/power-mode --daemon")
+
     -- Autenticación Polkit
     hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
 
@@ -316,6 +319,7 @@ hl.bind(mainMod .. " + SHIFT + K", hl.dsp.exec_cmd(hypr_dir .. "/scripts/keybind
 -- --- Panel de Settings (Terminal TUI) y Monitores / Overscan (Fuzzel) ---
 hl.bind(mainMod .. " + I",         hl.dsp.exec_cmd("kitty --class dotfiles-settings -e " .. hypr_dir .. "/scripts/dotfiles-settings"))
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd(hypr_dir .. "/scripts/hypr-displays"))
+hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd(hypr_dir .. "/scripts/power-mode menu"))
 
 -- --- Isla Interactiva (Overlay: Spotify + Carátula + Letras + Pomodoro + LocalSend + Sys) ---
 hl.bind(mainMod .. " + TAB",         hl.dsp.exec_cmd(hypr_dir .. "/scripts/island --toggle"))

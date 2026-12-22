@@ -14,6 +14,7 @@ config/hypr/scripts/pomodoro
 config/hypr/scripts/hypr-displays
 config/hypr/scripts/palette_gen
 config/hypr/scripts/dotfiles-settings
+config/hypr/scripts/power-mode
 config/hypr/scripts/island
 
 # Python cache & local agent skill scratch

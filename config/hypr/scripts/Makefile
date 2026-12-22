@@ -16,7 +16,7 @@ GTK_LAYER_LIBS    := $(shell $(PKG_CONFIG) --libs gtk-layer-shell-0 gtk+-3.0)
 CURL_SSL_CFLAGS   := $(shell $(PKG_CONFIG) --cflags libcurl openssl)
 CURL_SSL_LIBS     := $(shell $(PKG_CONFIG) --libs libcurl openssl)
 
-CPP_BINS := keybinds pomodoro hypr-displays palette_gen dotfiles-settings island
+CPP_BINS := keybinds pomodoro hypr-displays palette_gen dotfiles-settings power-mode island
 ALL_BINS := wal-video $(CPP_BINS)
 
 .PHONY: all clean
@@ -40,6 +40,9 @@ palette_gen: src/palette_gen.cpp src/common.hpp
 	$(CXX) $(CXXFLAGS) $< -o $@
 
 dotfiles-settings: src/dotfiles-settings.cpp src/common.hpp src/monitors.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+power-mode: src/power-mode.cpp src/common.hpp
 	$(CXX) $(CXXFLAGS) $< -o $@
 
 ISLAND_SRCS := $(wildcard src/island/*.cpp)

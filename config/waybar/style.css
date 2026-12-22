@@ -95,6 +95,7 @@ tooltip label {
 #backlight,
 #bluetooth,
 #network,
+#custom-power-profile,
 #battery {
     background-color: transparent;
     border-radius: 0;
@@ -121,9 +122,22 @@ tooltip label {
 #backlight:hover,
 #bluetooth:hover,
 #network:hover,
+#custom-power-profile:hover,
 #battery:hover {
     background-color: @bg_hover;
     color: @fg_main;
+}
+
+#custom-power-profile.power-saver {
+    color: @mint;
+}
+
+#custom-power-profile.balanced {
+    color: @primary;
+}
+
+#custom-power-profile.performance {
+    color: @error;
 }
 
 /* Specific telemetry states */

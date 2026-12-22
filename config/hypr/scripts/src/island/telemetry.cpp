@@ -131,6 +131,15 @@ HwState get_audio_brightness_state() {
             }
         }
     }
+    if (hypr::has_bin("powerprofilesctl")) {
+        auto res = hypr::run_cmd({"powerprofilesctl", "get"});
+        if (res.code == 0) {
+            std::string prof = hypr::trim(res.out);
+            if (prof == "performance" || prof == "balanced" || prof == "power-saver") {
+                hw.power_profile = prof;
+            }
+        }
+    }
     return hw;
 }
 
